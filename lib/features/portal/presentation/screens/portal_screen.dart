@@ -1,0 +1,788 @@
+import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
+import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
+import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
+import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/announcement_item.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/milestone_item.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/team_member.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/repositories/portal_repository.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/presentation/providers/portal_notifier.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/presentation/widgets/portal_top_bar.dart';
+import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
+import 'package:dev_hub_stakeholder_portal/features/projects/presentation/widgets/project_selection_modal.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+class PortalScreen extends ConsumerStatefulWidget {
+  const PortalScreen({super.key, this.workspaceId});
+
+  final String? workspaceId;
+
+  @override
+  ConsumerState<PortalScreen> createState() => _PortalScreenState();
+}
+
+class _PortalScreenState extends ConsumerState<PortalScreen> {
+  TaskWorkflowStatus? _featureFilter;
+  bool _modalScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+  }
+
+  @override
+  void didUpdateWidget(covariant PortalScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspaceId != widget.workspaceId) {
+      _loadPortal();
+    }
+  }
+
+  Future<void> _bootstrap() async {
+    final session = ref.read(sessionNotifierProvider);
+    final stakeholder = session.stakeholder;
+    if (stakeholder == null) return;
+
+    await ref
+        .read(portalNotifierProvider.notifier)
+        .loadWorkspaces(stakeholder.workspaceIds);
+    _loadPortal();
+    _maybeShowProjectPicker();
+  }
+
+  void _loadPortal() {
+    final session = ref.read(sessionNotifierProvider);
+    final workspaceId = widget.workspaceId ?? session.selectedWorkspaceId;
+    if (workspaceId == null) return;
+    ref.read(portalNotifierProvider.notifier).loadPortal(workspaceId);
+  }
+
+  void _maybeShowProjectPicker() {
+    final session = ref.read(sessionNotifierProvider);
+    if (!session.shouldShowProjectPicker || _modalScheduled) return;
+    final summaries = ref.read(portalNotifierProvider).workspaceSummaries;
+    if (summaries.length <= 1) {
+      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
+      return;
+    }
+
+    _modalScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await showProjectSelectionModal(
+        context: context,
+        workspaces: summaries,
+        onSelected: (workspaceId) {
+          ref.read(sessionNotifierProvider.notifier).selectWorkspace(
+                workspaceId,
+                fromLoginPicker: true,
+              );
+          if (mounted) {
+            context.go(AppRoutes.portalWorkspace(workspaceId));
+          }
+        },
+      );
+      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionNotifierProvider);
+    final portalState = ref.watch(portalNotifierProvider);
+
+    ref.listen(sessionNotifierProvider, (previous, next) {
+      if (next.shouldShowProjectPicker && !_modalScheduled) {
+        _maybeShowProjectPicker();
+      }
+    });
+    final online = ref.watch(connectivityServiceProvider).isOnline;
+    final workspaceId =
+        widget.workspaceId ?? session.selectedWorkspaceId ?? '';
+
+    final padding = ResponsiveLayout.pagePadding(context);
+    final isDesktop = ResponsiveLayout.isDesktop(context);
+
+    return Scaffold(
+      backgroundColor: AppColors.surfaceContainerLow,
+      body: Column(
+        children: [
+          PortalTopBar(
+            currentWorkspaceName:
+                portalState.data?.workspace.name ?? 'Project',
+            workspaces: portalState.workspaceSummaries,
+            currentWorkspaceId: workspaceId,
+            stakeholderEmail: session.authUser?.email ?? '',
+            stakeholderName: session.authUser?.displayName ??
+                session.stakeholder?.displayName ??
+                'Stakeholder',
+            stakeholderPhoto: session.authUser?.photoUrl ?? '',
+          ),
+          if (!online)
+            const OfflineBanner(
+              message:
+                  "You're offline. Showing the last loaded data.",
+            ),
+          Expanded(
+            child: _buildBody(
+              context,
+              portalState,
+              padding,
+              isDesktop,
+              online,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    PortalViewState portalState,
+    double padding,
+    bool isDesktop,
+    bool online,
+  ) {
+    if (portalState.status == PortalStatus.loading &&
+        portalState.data == null) {
+      return _loadingView(padding);
+    }
+
+    if (portalState.status == PortalStatus.error && portalState.data == null) {
+      if (!online) {
+        return const StateView(
+          icon: Icons.wifi_off,
+          title: 'No internet connection',
+          message: 'Reconnect and retry to load your project.',
+        );
+      }
+      return StateView(
+        icon: Icons.error_outline,
+        title: 'Something went wrong',
+        message: portalState.failureMessage ?? 'Please try again.',
+        actionLabel: 'Retry',
+        onAction: _loadPortal,
+      );
+    }
+
+    final data = portalState.data;
+    if (data == null) {
+      return const StateView(
+        icon: Icons.folder_open,
+        title: 'No projects shared yet',
+        message: "Your admin hasn't shared a project with you yet.",
+      );
+    }
+
+    final activeTasks = data.tasks
+        .where(
+          (t) =>
+              t.status == TaskWorkflowStatus.inProgress ||
+              t.status == TaskWorkflowStatus.inReview,
+        )
+        .toList()
+      ..sort((a, b) {
+        if (a.status != b.status) {
+          return a.status == TaskWorkflowStatus.inReview ? -1 : 1;
+        }
+        return (b.updatedAt ?? '').compareTo(a.updatedAt ?? '');
+      });
+
+    final filteredTasks = _featureFilter == null
+        ? activeTasks
+        : activeTasks.where((t) => t.status == _featureFilter).toList();
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(padding),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _projectHeader(data.workspace.name, data.workspace.description,
+                  data.workspace.organizationName, data.workspace.updatedAt,
+                  data.workspace.avatarUrl),
+              const SizedBox(height: 24),
+              if (isDesktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _progressHero(data)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _kpiGrid(data, compact: false)),
+                  ],
+                )
+              else ...[
+                _progressHero(data),
+                const SizedBox(height: 16),
+                _kpiGrid(data, compact: true),
+              ],
+              const SizedBox(height: 24),
+              SectionCard(
+                title: 'Currently in progress (${filteredTasks.length})',
+                trailing: _featureFilterChips(),
+                child: filteredTasks.isEmpty
+                    ? const _SectionEmpty(
+                        message: 'No features are in progress right now.',
+                      )
+                    : Column(
+                        children: filteredTasks
+                            .map((task) => _FeatureRow(task: task))
+                            .toList(),
+                      ),
+              ),
+              const SizedBox(height: 16),
+              SectionCard(
+                title: 'Milestones (${data.milestones.length})',
+                child: data.milestones.isEmpty
+                    ? const _SectionEmpty(message: 'No milestones yet')
+                    : Column(
+                        children:
+                            data.milestones
+                                .map((m) => _MilestoneRow(m))
+                                .toList(),
+                      ),
+              ),
+              const SizedBox(height: 16),
+              SectionCard(
+                title: 'The team',
+                child: data.teams.isEmpty
+                    ? const _SectionEmpty(
+                        message: 'No team members added yet',
+                      )
+                    : Column(
+                        children:
+                            data.teams.map((team) => _TeamBlock(team)).toList(),
+                      ),
+              ),
+              if (data.announcements.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SectionCard(
+                  title: 'Latest updates',
+                  child: Column(
+                    children: data.announcements
+                        .map((item) => _AnnouncementRow(item: item))
+                        .toList(),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              const Center(
+                child: Text(
+                  'Read-only stakeholder view · DevHub',
+                  style: AppTextStyles.caption,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _featureFilterChips() {
+    return Wrap(
+      spacing: 8,
+      children: [
+        _FilterChip(
+          label: 'All',
+          selected: _featureFilter == null,
+          onTap: () => setState(() => _featureFilter = null),
+        ),
+        _FilterChip(
+          label: 'In Progress',
+          selected: _featureFilter == TaskWorkflowStatus.inProgress,
+          onTap: () =>
+              setState(() => _featureFilter = TaskWorkflowStatus.inProgress),
+        ),
+        _FilterChip(
+          label: 'In Review',
+          selected: _featureFilter == TaskWorkflowStatus.inReview,
+          onTap: () =>
+              setState(() => _featureFilter = TaskWorkflowStatus.inReview),
+        ),
+      ],
+    );
+  }
+
+  Widget _loadingView(double padding) {
+    return Padding(
+      padding: EdgeInsets.all(padding),
+      child: Column(
+        children: const [
+          SkeletonBox(height: 64, width: double.infinity),
+          SizedBox(height: 16),
+          SkeletonBox(height: 160, width: double.infinity, radius: 16),
+          SizedBox(height: 16),
+          SkeletonBox(height: 120, width: double.infinity, radius: 12),
+        ],
+      ),
+    );
+  }
+}
+
+// Header + sections widgets below in same file for brevity
+
+Widget _projectHeader(
+  String name,
+  String description,
+  String org,
+  String? updatedAt,
+  String avatarUrl,
+) {
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      MemberAvatar(
+        name: name,
+        imageUrl: avatarUrl.isEmpty ? null : avatarUrl,
+        size: 56,
+      ),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, style: AppTextStyles.displayMobile),
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.body,
+              ),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              'Last updated ${updatedAt ?? '—'} · $org',
+              style: AppTextStyles.caption,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _progressHero(PortalData data) {
+  final progress = data.progress;
+  return Container(
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      gradient: AppColors.overviewGradient,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'OVERALL PROGRESS',
+          style: AppTextStyles.overline.copyWith(color: AppColors.onPrimary),
+        ),
+        Text(
+          '${progress.percent}%',
+          style: AppTextStyles.display.copyWith(color: AppColors.onPrimary),
+        ),
+        Text(
+          progress.label,
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onPrimary),
+        ),
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            minHeight: 8,
+            value: progress.total == 0 ? 0 : progress.percent / 100,
+            backgroundColor: AppColors.primaryFixed,
+            color: AppColors.onPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Includes 50% credit for in-review',
+          style: AppTextStyles.caption.copyWith(color: AppColors.onPrimary),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _kpiGrid(PortalData data, {required bool compact}) {
+  final progress = data.progress;
+  final tiles = [
+    _KpiTile('To Do', progress.todoCount, TaskWorkflowStatus.todo),
+    _KpiTile('In Progress', progress.inProgressCount, TaskWorkflowStatus.inProgress),
+    _KpiTile('In Review', progress.inReviewCount, TaskWorkflowStatus.inReview),
+    _KpiTile('Done', progress.doneCount, TaskWorkflowStatus.done),
+  ];
+
+  final children = [
+    ...tiles.map(
+      (tile) => Expanded(
+        child: tile,
+      ),
+    ),
+    if (progress.overdueCount > 0)
+      Expanded(
+        child: _KpiTile(
+          'Overdue',
+          progress.overdueCount,
+          null,
+          isOverdue: true,
+        ),
+      ),
+  ];
+
+  if (compact) {
+    return Column(
+      children: [
+        Row(children: children.take(2).toList()),
+        const SizedBox(height: 8),
+        Row(children: children.skip(2).toList()),
+      ],
+    );
+  }
+
+  return Column(children: [Row(children: children)]);
+}
+
+class _KpiTile extends StatelessWidget {
+  const _KpiTile(this.label, this.count, this.status, {this.isOverdue = false});
+
+  final String label;
+  final int count;
+  final TaskWorkflowStatus? status;
+  final bool isOverdue;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isOverdue
+            ? AppColors.errorContainer
+            : AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (status != null) StatusChip(status: status!),
+          Text(
+            '$count',
+            style: AppTextStyles.heading.copyWith(
+              color: isOverdue
+                  ? AppColors.onErrorContainer
+                  : AppColors.onSurface,
+            ),
+          ),
+          Text(
+            label,
+            style: AppTextStyles.caption.copyWith(
+              color: isOverdue
+                  ? AppColors.onErrorContainer
+                  : AppColors.outline,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  const _FeatureRow({required this.task});
+  final FeatureTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final parsed = task.updatedAt == null
+        ? null
+        : DateTime.tryParse(task.updatedAt!);
+    final updated =
+        parsed == null ? 'recently' : DateFormat.yMMMd().format(parsed);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.onSurface),
+                ),
+                Text(task.teamName, style: AppTextStyles.caption),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    StatusChip(status: task.status),
+                    PriorityChip(priority: task.priority),
+                    if (task.linkedPr != null) PrBadge(linkedPr: task.linkedPr!),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (task.dueDate != null)
+                Text(
+                  'Due ${task.dueDate}',
+                  style: AppTextStyles.caption.copyWith(
+                    color: task.isOverdue ? AppColors.error : AppColors.outline,
+                  ),
+                ),
+              Text('Updated $updated', style: AppTextStyles.caption),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MilestoneRow extends StatelessWidget {
+  const _MilestoneRow(this.milestone);
+  final MilestoneItem milestone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  milestone.title,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.onSurface),
+                ),
+              ),
+              StatusChip(
+                status: milestone.state == 'closed'
+                    ? TaskWorkflowStatus.done
+                    : TaskWorkflowStatus.inProgress,
+              ),
+            ],
+          ),
+          Text(
+            milestone.dueDate == null
+                ? 'No due date'
+                : 'Due ${milestone.dueDate}',
+            style: AppTextStyles.caption.copyWith(
+              color: milestone.isOverdue ? AppColors.error : AppColors.outline,
+            ),
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: milestone.totalIssues == 0
+                ? 0
+                : milestone.progressPercent / 100,
+            backgroundColor: AppColors.surfaceContainerHigh,
+            color: AppColors.primary,
+          ),
+          Text(
+            '${milestone.closedIssueCount} of ${milestone.totalIssues} issues closed',
+            style: AppTextStyles.caption,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TeamBlock extends StatelessWidget {
+  const _TeamBlock(this.team);
+  final ProjectTeam team;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = ResponsiveLayout.isDesktop(context)
+        ? 4
+        : ResponsiveLayout.isTablet(context)
+            ? 3
+            : 2;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${team.name} · ${team.membersCount} members',
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              childAspectRatio: 2.4,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemCount: team.members.length,
+            itemBuilder: (context, index) {
+              final member = team.members[index];
+              return Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.border),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    MemberAvatar(
+                      name: member.name,
+                      imageUrl:
+                          member.avatarUrl.isEmpty ? null : member.avatarUrl,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            member.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyMedium
+                                .copyWith(color: AppColors.onSurface),
+                          ),
+                          Text(member.login, style: AppTextStyles.caption),
+                          Container(
+                            margin: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: member.isTeamLead
+                                  ? AppColors.primaryFixed
+                                  : AppColors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              member.role,
+                              style: AppTextStyles.caption.copyWith(
+                                color: member.isTeamLead
+                                    ? AppColors.onPrimaryFixed
+                                    : AppColors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnouncementRow extends StatelessWidget {
+  const _AnnouncementRow({required this.item});
+  final AnnouncementItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.title,
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+          ),
+          Text(item.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+          Text(
+            '${item.createdByName} · ${item.createdAtLabel}',
+            style: AppTextStyles.caption,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionEmpty extends StatelessWidget {
+  const _SectionEmpty({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          const Icon(Icons.inbox_outlined, color: AppColors.outline),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: AppTextStyles.body)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primaryFixed : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.caption.copyWith(
+            color: selected ? AppColors.onPrimaryFixed : AppColors.outline,
+          ),
+        ),
+      ),
+    );
+  }
+}
