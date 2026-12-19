@@ -2,57 +2,62 @@ import 'dart:async';
 
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/entities/auth_user.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/domain/entities/stakeholder.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/repositories/auth_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_out.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/verify_stakeholder.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/workspace_invite.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/invite_access.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/repositories/invite_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SessionState {
   const SessionState({
     required this.isBootstrapped,
     required this.authUser,
-    required this.stakeholder,
+    required this.invites,
+    required this.invitesLoaded,
     required this.selectedWorkspaceId,
-    required this.shouldShowProjectPicker,
     required this.isSigningIn,
     required this.errorMessage,
   });
 
   final bool isBootstrapped;
   final AuthUser? authUser;
-  final Stakeholder? stakeholder;
+  final List<WorkspaceInvite> invites;
+  final bool invitesLoaded;
   final String? selectedWorkspaceId;
-  final bool shouldShowProjectPicker;
   final bool isSigningIn;
   final String? errorMessage;
 
   bool get isAuthenticated => authUser != null;
 
-  bool get isStakeholderVerified => stakeholder != null;
+  List<String> get acceptedWorkspaceIds =>
+      InviteAccess.acceptedWorkspaceIds(invites);
+
+  List<WorkspaceInvite> get pendingInvites => InviteAccess.pendingInvites(invites);
+
+  bool get hasAnyInvite => invites.isNotEmpty;
+
+  bool hasAccepted(String workspaceId) =>
+      acceptedWorkspaceIds.contains(workspaceId);
 
   SessionState copyWith({
     bool? isBootstrapped,
     AuthUser? authUser,
-    Stakeholder? stakeholder,
+    List<WorkspaceInvite>? invites,
+    bool? invitesLoaded,
     String? selectedWorkspaceId,
-    bool? shouldShowProjectPicker,
     bool? isSigningIn,
     String? errorMessage,
     bool clearAuthUser = false,
-    bool clearStakeholder = false,
     bool clearError = false,
-    bool clearPicker = false,
   }) {
     return SessionState(
       isBootstrapped: isBootstrapped ?? this.isBootstrapped,
       authUser: clearAuthUser ? null : (authUser ?? this.authUser),
-      stakeholder: clearStakeholder ? null : (stakeholder ?? this.stakeholder),
+      invites: invites ?? this.invites,
+      invitesLoaded: invitesLoaded ?? this.invitesLoaded,
       selectedWorkspaceId: selectedWorkspaceId ?? this.selectedWorkspaceId,
-      shouldShowProjectPicker: clearPicker
-          ? false
-          : (shouldShowProjectPicker ?? this.shouldShowProjectPicker),
       isSigningIn: isSigningIn ?? this.isSigningIn,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -63,7 +68,7 @@ class SessionNotifier extends Notifier<SessionState> {
   late AuthRepository _authRepository;
   late SignInWithGoogle _signInWithGoogle;
   late SignOut _signOut;
-  late VerifyStakeholder _verifyStakeholder;
+  late InviteRepository _inviteRepository;
   StreamSubscription<AuthUser?>? _authSub;
 
   @override
@@ -71,7 +76,7 @@ class SessionNotifier extends Notifier<SessionState> {
     _authRepository = ref.read(authRepositoryProvider);
     _signInWithGoogle = ref.read(signInWithGoogleProvider);
     _signOut = ref.read(signOutProvider);
-    _verifyStakeholder = ref.read(verifyStakeholderProvider);
+    _inviteRepository = ref.read(inviteRepositoryProvider);
 
     ref.onDispose(() {
       _authSub?.cancel();
@@ -82,9 +87,9 @@ class SessionNotifier extends Notifier<SessionState> {
     return const SessionState(
       isBootstrapped: false,
       authUser: null,
-      stakeholder: null,
+      invites: [],
+      invitesLoaded: false,
       selectedWorkspaceId: null,
-      shouldShowProjectPicker: false,
       isSigningIn: false,
       errorMessage: null,
     );
@@ -93,7 +98,7 @@ class SessionNotifier extends Notifier<SessionState> {
   Future<void> bootstrap() async {
     final current = _authRepository.currentUser;
     if (current != null) {
-      await _verifyCurrentUser(current, showPicker: false);
+      await _loadInvites(current);
     }
     state = state.copyWith(isBootstrapped: true);
   }
@@ -103,16 +108,16 @@ class SessionNotifier extends Notifier<SessionState> {
       state = const SessionState(
         isBootstrapped: true,
         authUser: null,
-        stakeholder: null,
+        invites: [],
+        invitesLoaded: false,
         selectedWorkspaceId: null,
-        shouldShowProjectPicker: false,
         isSigningIn: false,
         errorMessage: null,
       );
       return;
     }
-    if (state.authUser?.uid != user.uid) {
-      await _verifyCurrentUser(user, showPicker: true);
+    if (state.authUser?.uid != user.uid || !state.invitesLoaded) {
+      await _loadInvites(user);
     }
   }
 
@@ -127,46 +132,48 @@ class SessionNotifier extends Notifier<SessionState> {
         );
       },
       (user) async {
-        await _verifyCurrentUser(user, showPicker: true);
+        await _loadInvites(user);
         state = state.copyWith(isSigningIn: false);
       },
     );
   }
 
-  Future<void> _verifyCurrentUser(
-    AuthUser user, {
-    required bool showPicker,
-  }) async {
-    final verifyResult = await _verifyStakeholder(user);
-    verifyResult.fold(
+  Future<void> _loadInvites(AuthUser user) async {
+    if (!user.emailVerified) {
+      state = SessionState(
+        isBootstrapped: true,
+        authUser: user,
+        invites: const [],
+        invitesLoaded: true,
+        selectedWorkspaceId: null,
+        isSigningIn: false,
+        errorMessage: 'Please verify your Google email before continuing.',
+      );
+      return;
+    }
+
+    final result = await _inviteRepository.listForEmail(
+      user.email.trim().toLowerCase(),
+    );
+    result.fold(
       (failure) {
         state = SessionState(
           isBootstrapped: true,
           authUser: user,
-          stakeholder: null,
+          invites: const [],
+          invitesLoaded: true,
           selectedWorkspaceId: null,
-          shouldShowProjectPicker: false,
           isSigningIn: false,
           errorMessage: failure.message,
         );
       },
-      (stakeholder) {
-        final workspaces = stakeholder.workspaceIds;
-        String? selected = state.selectedWorkspaceId;
-        var picker = false;
-
-        if (workspaces.length == 1) {
-          selected = workspaces.first;
-        } else if (workspaces.length > 1) {
-          picker = showPicker && selected == null;
-        }
-
+      (invites) {
         state = SessionState(
           isBootstrapped: true,
           authUser: user,
-          stakeholder: stakeholder,
-          selectedWorkspaceId: selected,
-          shouldShowProjectPicker: picker,
+          invites: invites,
+          invitesLoaded: true,
+          selectedWorkspaceId: state.selectedWorkspaceId,
           isSigningIn: false,
           errorMessage: null,
         );
@@ -174,15 +181,14 @@ class SessionNotifier extends Notifier<SessionState> {
     );
   }
 
-  void selectWorkspace(String workspaceId, {bool fromLoginPicker = false}) {
-    state = state.copyWith(
-      selectedWorkspaceId: workspaceId,
-      clearPicker: fromLoginPicker,
-    );
+  Future<void> refreshInvites() async {
+    final user = state.authUser;
+    if (user == null) return;
+    await _loadInvites(user);
   }
 
-  void clearProjectPickerFlag() {
-    state = state.copyWith(clearPicker: true);
+  void selectWorkspace(String workspaceId) {
+    state = state.copyWith(selectedWorkspaceId: workspaceId);
   }
 
   Future<void> signOut() async {
@@ -190,9 +196,9 @@ class SessionNotifier extends Notifier<SessionState> {
     state = const SessionState(
       isBootstrapped: true,
       authUser: null,
-      stakeholder: null,
+      invites: [],
+      invitesLoaded: false,
       selectedWorkspaceId: null,
-      shouldShowProjectPicker: false,
       isSigningIn: false,
       errorMessage: null,
     );

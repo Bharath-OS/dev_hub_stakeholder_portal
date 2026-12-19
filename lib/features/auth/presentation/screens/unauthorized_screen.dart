@@ -19,7 +19,7 @@ class UnauthorizedScreen extends ConsumerWidget {
         icon: Icons.lock_outline,
         title: 'No project access',
         message:
-            "The Google account $email isn't registered as a stakeholder for any project. Ask your project admin to add this email, then try again.",
+            "The Google account $email has no stakeholder invitation. Ask your project admin to invite this email, then open the link they send.",
         actionLabel: 'Sign in with another account',
         onAction: () async {
           await ref.read(sessionNotifierProvider.notifier).signOut();

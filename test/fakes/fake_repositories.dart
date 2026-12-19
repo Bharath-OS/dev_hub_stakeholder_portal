@@ -24,7 +24,10 @@ class FakeAuthRepository implements AuthRepository {
   final _controller = StreamController<AuthUser?>.broadcast();
 
   @override
-  Stream<AuthUser?> authStateChanges() => _controller.stream;
+  Stream<AuthUser?> authStateChanges() async* {
+    yield user;
+    yield* _controller.stream;
+  }
 
   @override
   AuthUser? get currentUser => user;

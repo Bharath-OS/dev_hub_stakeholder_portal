@@ -9,7 +9,13 @@ import 'package:dev_hub_stakeholder_portal/features/auth/data/repositories/auth_
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/repositories/auth_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_out.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/verify_stakeholder.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/data/datasources/firestore_invite_remote_data_source.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/data/datasources/invite_remote_data_source.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/data/repositories/invite_repository_impl.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/repositories/invite_repository.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/usecases/accept_invite.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/usecases/decline_invite.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/usecases/resolve_invite_link.dart';
 import 'package:dev_hub_stakeholder_portal/features/notifications/data/repositories/notifications_repository_impl.dart';
 import 'package:dev_hub_stakeholder_portal/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/data/repositories/portal_repository_impl.dart';
@@ -53,6 +59,26 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   );
 });
 
+final inviteRemoteDataSourceProvider = Provider<InviteRemoteDataSource>((ref) {
+  return FirestoreInviteRemoteDataSource(ref.watch(firestoreProvider));
+});
+
+final inviteRepositoryProvider = Provider<InviteRepository>((ref) {
+  return InviteRepositoryImpl(ref.watch(inviteRemoteDataSourceProvider));
+});
+
+final resolveInviteLinkProvider = Provider((ref) {
+  return ResolveInviteLink(ref.watch(inviteRepositoryProvider));
+});
+
+final acceptInviteProvider = Provider((ref) {
+  return AcceptInvite(ref.watch(inviteRepositoryProvider));
+});
+
+final declineInviteProvider = Provider((ref) {
+  return DeclineInvite(ref.watch(inviteRepositoryProvider));
+});
+
 final portalRepositoryProvider = Provider<PortalRepository>((ref) {
   return PortalRepositoryImpl(ref.watch(firestoreProvider));
 });
@@ -76,6 +102,3 @@ final signOutProvider = Provider((ref) {
   return SignOut(ref.watch(authRepositoryProvider));
 });
 
-final verifyStakeholderProvider = Provider((ref) {
-  return VerifyStakeholder(ref.watch(authRepositoryProvider));
-});

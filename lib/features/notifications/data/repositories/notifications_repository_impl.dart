@@ -63,14 +63,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
         return right(false);
       }
 
-      await _firestore.collection('Stakeholders').doc(email).set(
-        {
-          'fcmTokens': FieldValue.arrayUnion([token]),
-          'notificationsEnabled': true,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await _writeToken(email, token, enabled: true);
       return right(true);
     } catch (e) {
       return left(ServerFailure(e.toString()));
@@ -85,18 +78,39 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     try {
       final token = await _messaging.getToken(vapidKey: _vapidKey);
       if (token != null) {
-        await _firestore.collection('Stakeholders').doc(email).set(
-          {
-            'fcmTokens': FieldValue.arrayRemove([token]),
-            'notificationsEnabled': false,
-            'updatedAt': FieldValue.serverTimestamp(),
-          },
-          SetOptions(merge: true),
-        );
+        await _writeToken(email, token, enabled: false);
       }
       return right(null);
     } catch (e) {
       return left(ServerFailure(e.toString()));
+    }
+  }
+
+  Future<void> _writeToken(
+    String email,
+    String token, {
+    required bool enabled,
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+    final normalized = email.trim().toLowerCase();
+    final invites = await firestore
+        .collectionGroup('Stakeholders')
+        .where('email', isEqualTo: normalized)
+        .where('status', isEqualTo: 'accepted')
+        .get();
+
+    for (final doc in invites.docs) {
+      await doc.reference.set(
+        {
+          'fcmTokens': enabled
+              ? FieldValue.arrayUnion([token])
+              : FieldValue.arrayRemove([token]),
+          'notificationsEnabled': enabled,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
     }
   }
 

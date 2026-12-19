@@ -3,10 +3,12 @@ import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/login_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/logged_out_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/unauthorized_screen.dart';
+import 'package:dev_hub_stakeholder_portal/features/home/presentation/screens/home_screen.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/presentation/screens/invite_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/presentation/screens/portal_screen.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RouterRefresh extends ChangeNotifier {
   void refresh() => notifyListeners();
@@ -28,54 +30,51 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = ref.read(sessionNotifierProvider);
       final path = state.matchedLocation;
-      final isAuthRoute = path == AppRoutes.login ||
-          path == AppRoutes.noAccess ||
-          path == AppRoutes.loggedOut;
+      final isPublic = path == AppRoutes.login ||
+          path == AppRoutes.loggedOut ||
+          path == AppRoutes.invite;
 
       if (!session.isBootstrapped) return null;
 
       if (!session.isAuthenticated) {
-        return isAuthRoute && path != AppRoutes.loggedOut
-            ? null
-            : AppRoutes.login;
-      }
-
-      if (session.isAuthenticated && !session.isStakeholderVerified) {
-        return path == AppRoutes.noAccess ? null : AppRoutes.noAccess;
-      }
-
-      if (session.isAuthenticated &&
-          session.isStakeholderVerified &&
-          (path == AppRoutes.login || path == AppRoutes.noAccess)) {
-        final workspaceId = session.selectedWorkspaceId ??
-            (session.stakeholder!.workspaceIds.isNotEmpty
-                ? session.stakeholder!.workspaceIds.first
-                : null);
-        if (workspaceId != null) {
-          return AppRoutes.portalWorkspace(workspaceId);
+        if (path == AppRoutes.login || path == AppRoutes.loggedOut) {
+          return null;
         }
+        final returnUrl = state.uri.toString();
+        return AppRoutes.loginWithRedirect(returnUrl);
+      }
+
+      if (!session.invitesLoaded) return null;
+
+      if (session.invites.isEmpty && path != AppRoutes.noAccess) {
+        // Invite links can still be opened; the screen explains a mismatch.
+        if (path == AppRoutes.invite) return null;
         return AppRoutes.noAccess;
+      }
+
+      if (path == AppRoutes.login || path == AppRoutes.noAccess) {
+        final redirect = state.uri.queryParameters['redirect'];
+        if (redirect != null &&
+            redirect.startsWith('/') &&
+            !redirect.startsWith('//')) {
+          return redirect;
+        }
+        return AppRoutes.home;
       }
 
       if (path.startsWith('${AppRoutes.portal}/')) {
         final workspaceId = state.pathParameters['workspaceId'];
-        if (workspaceId != null &&
-            session.stakeholder != null &&
-            !session.stakeholder!.workspaceIds.contains(workspaceId)) {
-          final fallback = session.selectedWorkspaceId ??
-              session.stakeholder!.workspaceIds.first;
-          return AppRoutes.portalWorkspace(fallback);
+        if (workspaceId == null || !session.hasAccepted(workspaceId)) {
+          return AppRoutes.home;
         }
       }
 
       if (path == AppRoutes.portal) {
-        final workspaceId = session.selectedWorkspaceId ??
-            (session.stakeholder?.workspaceIds.isNotEmpty == true
-                ? session.stakeholder!.workspaceIds.first
-                : null);
-        if (workspaceId != null) {
-          return AppRoutes.portalWorkspace(workspaceId);
-        }
+        return AppRoutes.home;
+      }
+
+      if (!isPublic && path == '/') {
+        return AppRoutes.home;
       }
 
       return null;
@@ -94,8 +93,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const LoggedOutScreen(),
       ),
       GoRoute(
+        path: AppRoutes.home,
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.invite,
+        builder: (context, state) => InviteScreen(
+          workspaceId: state.uri.queryParameters['workspaceId'] ?? '',
+          inviteId: state.uri.queryParameters['inviteId'] ?? '',
+          inviteToken: state.uri.queryParameters['inviteToken'] ?? '',
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.portal,
-        builder: (context, state) => const PortalScreen(),
+        builder: (context, state) => const HomeScreen(),
       ),
       GoRoute(
         path: '${AppRoutes.portal}/:workspaceId',

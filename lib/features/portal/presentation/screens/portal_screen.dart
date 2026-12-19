@@ -11,9 +11,6 @@ import 'package:dev_hub_stakeholder_portal/features/portal/domain/repositories/p
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/presentation/providers/portal_notifier.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/presentation/widgets/portal_top_bar.dart';
-import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
-import 'package:dev_hub_stakeholder_portal/features/projects/presentation/widgets/project_selection_modal.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +26,6 @@ class PortalScreen extends ConsumerStatefulWidget {
 
 class _PortalScreenState extends ConsumerState<PortalScreen> {
   TaskWorkflowStatus? _featureFilter;
-  bool _modalScheduled = false;
 
   @override
   void initState() {
@@ -47,62 +43,27 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
 
   Future<void> _bootstrap() async {
     final session = ref.read(sessionNotifierProvider);
-    final stakeholder = session.stakeholder;
-    if (stakeholder == null) return;
+    final workspaceIds = session.acceptedWorkspaceIds;
+    if (workspaceIds.isEmpty) return;
 
     await ref
         .read(portalNotifierProvider.notifier)
-        .loadWorkspaces(stakeholder.workspaceIds);
+        .loadWorkspaces(workspaceIds);
     _loadPortal();
-    _maybeShowProjectPicker();
   }
 
   void _loadPortal() {
     final session = ref.read(sessionNotifierProvider);
     final workspaceId = widget.workspaceId ?? session.selectedWorkspaceId;
     if (workspaceId == null) return;
+    if (!session.hasAccepted(workspaceId)) return;
     ref.read(portalNotifierProvider.notifier).loadPortal(workspaceId);
-  }
-
-  void _maybeShowProjectPicker() {
-    final session = ref.read(sessionNotifierProvider);
-    if (!session.shouldShowProjectPicker || _modalScheduled) return;
-    final summaries = ref.read(portalNotifierProvider).workspaceSummaries;
-    if (summaries.length <= 1) {
-      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
-      return;
-    }
-
-    _modalScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await showProjectSelectionModal(
-        context: context,
-        workspaces: summaries,
-        onSelected: (workspaceId) {
-          ref.read(sessionNotifierProvider.notifier).selectWorkspace(
-                workspaceId,
-                fromLoginPicker: true,
-              );
-          if (mounted) {
-            context.go(AppRoutes.portalWorkspace(workspaceId));
-          }
-        },
-      );
-      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionNotifierProvider);
     final portalState = ref.watch(portalNotifierProvider);
-
-    ref.listen(sessionNotifierProvider, (previous, next) {
-      if (next.shouldShowProjectPicker && !_modalScheduled) {
-        _maybeShowProjectPicker();
-      }
-    });
     final online = ref.watch(connectivityServiceProvider).isOnline;
     final workspaceId =
         widget.workspaceId ?? session.selectedWorkspaceId ?? '';
@@ -120,9 +81,9 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
             workspaces: portalState.workspaceSummaries,
             currentWorkspaceId: workspaceId,
             stakeholderEmail: session.authUser?.email ?? '',
-            stakeholderName: session.authUser?.displayName ??
-                session.stakeholder?.displayName ??
-                'Stakeholder',
+            stakeholderName: (session.authUser?.displayName.isNotEmpty ?? false)
+                ? session.authUser!.displayName
+                : 'Stakeholder',
             stakeholderPhoto: session.authUser?.photoUrl ?? '',
           ),
           if (!online)
