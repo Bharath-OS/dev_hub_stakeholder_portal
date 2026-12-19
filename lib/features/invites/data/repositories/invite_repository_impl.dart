@@ -11,12 +11,14 @@ class InviteRepositoryImpl implements InviteRepository {
   final InviteRemoteDataSource _remote;
 
   @override
-  Future<Either<Failure, List<WorkspaceInvite>>> listForEmail(String email) async {
+  Future<Either<Failure, List<WorkspaceInvite>>> listForEmail(
+    String email,
+  ) async {
     try {
       final invites = await _remote.listForEmail(email.trim().toLowerCase());
       return right(invites);
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(_mapError(e));
     }
   }
 
@@ -35,7 +37,7 @@ class InviteRepositoryImpl implements InviteRepository {
       }
       return right(invite);
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(_mapError(e));
     }
   }
 
@@ -55,7 +57,17 @@ class InviteRepositoryImpl implements InviteRepository {
       );
       return right(invite);
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(_mapError(e));
     }
+  }
+
+  Failure _mapError(Object error) {
+    final message = error.toString();
+    if (message.contains('permission-denied')) {
+      return const UnauthorizedFailure(
+        'This invitation could not be loaded. Sign in with the invited Google account, or ask the project admin to confirm the invite.',
+      );
+    }
+    return ServerFailure(message);
   }
 }

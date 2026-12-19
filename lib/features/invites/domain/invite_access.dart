@@ -7,14 +7,30 @@ class InviteAccess {
   static bool canReadProgress({
     required WorkspaceInvite invite,
     required String signedInEmail,
+    String? signedInUid,
   }) {
-    return invite.status == InviteStatus.accepted &&
-        invite.email == signedInEmail.trim().toLowerCase();
+    if (invite.status != InviteStatus.accepted) return false;
+    if (invite.email != signedInEmail.trim().toLowerCase()) return false;
+    final linked = invite.linkedAuthUid;
+    if (linked != null && linked.isNotEmpty && signedInUid != null) {
+      return linked == signedInUid;
+    }
+    return true;
   }
 
-  static List<String> acceptedWorkspaceIds(List<WorkspaceInvite> invites) {
+  static List<String> acceptedWorkspaceIds(
+    List<WorkspaceInvite> invites, {
+    required String signedInEmail,
+    String? signedInUid,
+  }) {
     return invites
-        .where((invite) => invite.status == InviteStatus.accepted)
+        .where(
+          (invite) => canReadProgress(
+            invite: invite,
+            signedInEmail: signedInEmail,
+            signedInUid: signedInUid,
+          ),
+        )
         .map((invite) => invite.workspaceId)
         .toList();
   }
@@ -23,5 +39,15 @@ class InviteAccess {
     return invites
         .where((invite) => invite.status == InviteStatus.pending)
         .toList();
+  }
+
+  static bool tokensMatch(String expected, String actual) {
+    if (expected.isEmpty || actual.isEmpty) return false;
+    if (expected.length != actual.length) return false;
+    var diff = 0;
+    for (var i = 0; i < expected.length; i++) {
+      diff |= expected.codeUnitAt(i) ^ actual.codeUnitAt(i);
+    }
+    return diff == 0;
   }
 }

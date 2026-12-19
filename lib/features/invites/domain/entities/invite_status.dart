@@ -7,8 +7,9 @@ InviteStatus parseInviteStatus(String? raw) {
     case 'rejected':
       return InviteStatus.rejected;
     case 'pending':
-    default:
       return InviteStatus.pending;
+    default:
+      return InviteStatus.rejected;
   }
 }
 

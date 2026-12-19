@@ -25,7 +25,7 @@ void main() {
     InviteStatus status = InviteStatus.pending,
   }) {
     return WorkspaceInvite(
-      id: email,
+      id: 'stakeholder-1',
       workspaceId: 'ws-1',
       workspaceName: 'Acme Portal',
       email: email,
@@ -66,15 +66,18 @@ void main() {
         emailVerified: true,
       ),
       workspaceId: 'ws-1',
-      inviteId: 'client@example.com',
+      inviteId: 'stakeholder-1',
       inviteToken: 'token-1',
     );
 
     expect(result.isLeft(), isTrue);
-    result.fold(
-      (failure) => expect(failure, isA<UnauthorizedFailure>()),
-      (_) => fail('expected failure'),
-    );
+    result.fold((failure) {
+      expect(failure, isA<UnauthorizedFailure>());
+      expect(
+        failure.message,
+        'Switch to client@example.com to respond to this invitation.',
+      );
+    }, (_) => fail('expected failure'));
   });
 
   test('resolve link rejects a mismatched token', () async {
@@ -82,7 +85,7 @@ void main() {
     final result = await ResolveInviteLink(repo)(
       user: user,
       workspaceId: 'ws-1',
-      inviteId: 'client@example.com',
+      inviteId: 'stakeholder-1',
       inviteToken: 'wrong-token',
     );
 
@@ -94,7 +97,7 @@ void main() {
     final result = await AcceptInvite(repo)(
       user: user,
       workspaceId: 'ws-1',
-      inviteId: 'client@example.com',
+      inviteId: 'stakeholder-1',
       inviteToken: 'token-1',
     );
 
@@ -107,36 +110,40 @@ void main() {
       InviteAccess.canReadProgress(
         invite: repo.invites.single,
         signedInEmail: user.email,
+        signedInUid: user.uid,
       ),
       isTrue,
     );
   });
 
-  test('decline sets status rejected and does not grant progress access', () async {
-    final repo = FakeInviteRepository(invites: [pendingInvite()]);
-    final result = await DeclineInvite(repo)(
-      user: user,
-      workspaceId: 'ws-1',
-      inviteId: 'client@example.com',
-      inviteToken: 'token-1',
-    );
+  test(
+    'decline sets status rejected and does not grant progress access',
+    () async {
+      final repo = FakeInviteRepository(invites: [pendingInvite()]);
+      final result = await DeclineInvite(repo)(
+        user: user,
+        workspaceId: 'ws-1',
+        inviteId: 'stakeholder-1',
+        inviteToken: 'token-1',
+      );
 
-    expect(result.isRight(), isTrue);
-    expect(repo.invites.single.status, InviteStatus.rejected);
-    expect(
-      InviteAccess.canReadProgress(
-        invite: repo.invites.single,
-        signedInEmail: user.email,
-      ),
-      isFalse,
-    );
-  });
+      expect(result.isRight(), isTrue);
+      expect(repo.invites.single.status, InviteStatus.rejected);
+      expect(
+        InviteAccess.canReadProgress(
+          invite: repo.invites.single,
+          signedInEmail: user.email,
+        ),
+        isFalse,
+      );
+    },
+  );
 
   test('home lists accepted projects and pending invites only', () {
     final invites = [
       pendingInvite(status: InviteStatus.accepted),
       WorkspaceInvite(
-        id: 'client@example.com',
+        id: 'stakeholder-2',
         workspaceId: 'ws-2',
         workspaceName: 'Beta',
         email: 'client@example.com',
@@ -145,7 +152,7 @@ void main() {
         invitedBy: 'admin-1',
       ),
       WorkspaceInvite(
-        id: 'client@example.com',
+        id: 'stakeholder-3',
         workspaceId: 'ws-3',
         workspaceName: 'Gamma',
         email: 'client@example.com',
@@ -155,7 +162,34 @@ void main() {
       ),
     ];
 
-    expect(InviteAccess.acceptedWorkspaceIds(invites), ['ws-1']);
-    expect(InviteAccess.pendingInvites(invites).map((i) => i.workspaceId), ['ws-2']);
+    expect(
+      InviteAccess.acceptedWorkspaceIds(
+        invites,
+        signedInEmail: user.email,
+        signedInUid: user.uid,
+      ),
+      ['ws-1'],
+    );
+    expect(InviteAccess.pendingInvites(invites).map((i) => i.workspaceId), [
+      'ws-2',
+    ]);
+  });
+
+  test('accepted invite bound to another uid cannot read progress', () {
+    expect(
+      InviteAccess.canReadProgress(
+        invite: pendingInvite(
+          status: InviteStatus.accepted,
+        ).copyWith(linkedAuthUid: 'uid-other'),
+        signedInEmail: user.email,
+        signedInUid: user.uid,
+      ),
+      isFalse,
+    );
+  });
+
+  test('empty token does not match', () {
+    expect(InviteAccess.tokensMatch('', ''), isFalse);
+    expect(InviteAccess.tokensMatch('token-1', 'token-1'), isTrue);
   });
 }

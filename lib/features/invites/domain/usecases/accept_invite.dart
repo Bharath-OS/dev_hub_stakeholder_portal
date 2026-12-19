@@ -25,25 +25,22 @@ class AcceptInvite {
       inviteToken: inviteToken,
     );
 
-    return resolved.fold(
-      (failure) async => left(failure),
-      (invite) async {
-        if (invite.status == InviteStatus.accepted) {
-          return right(invite);
-        }
-        if (invite.status != InviteStatus.pending) {
-          return left(
-            const ValidationFailure('This invitation is no longer pending.'),
-          );
-        }
-        return _repository.respond(
-          workspaceId: workspaceId,
-          inviteId: inviteId,
-          status: InviteStatus.accepted,
-          linkedAuthUid: user.uid,
+    return resolved.fold((failure) async => left(failure), (invite) async {
+      if (invite.status == InviteStatus.accepted) {
+        return right(invite);
+      }
+      if (invite.status != InviteStatus.pending) {
+        return left(
+          const ValidationFailure('This invitation is no longer pending.'),
         );
-      },
-    );
+      }
+      return _repository.respond(
+        workspaceId: workspaceId,
+        inviteId: inviteId,
+        status: InviteStatus.accepted,
+        linkedAuthUid: user.uid,
+      );
+    });
   }
 
   Future<Either<Failure, WorkspaceInvite>> _load({
@@ -69,7 +66,7 @@ class AcceptInvite {
       if (invite.email != user.email.trim().toLowerCase()) {
         return left(
           UnauthorizedFailure(
-            'This invitation was sent to ${invite.email}. Sign in with that Google account.',
+            'Switch to ${invite.email} to respond to this invitation.',
           ),
         );
       }

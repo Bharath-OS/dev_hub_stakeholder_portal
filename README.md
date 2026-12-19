@@ -48,8 +48,8 @@ flutter run -d chrome --dart-define=USE_FIREBASE=false
 
 1. **Web app** — Register the portal in Firebase Console → Project settings → Your apps → Web. Copy config into `--dart-define` values (see `lib/firebase_options.dart`).
 2. **Authentication** — Enable **Google** sign-in provider.
-3. **Firestore** — The mobile app creates `Workspaces/{workspaceId}/Stakeholders/{lowercase-email}` invites (`status: pending`, `inviteToken`, `email`). See `docs/firestore-invite-rules.md`.
-4. **Security rules** — Deploy the invite rules in `docs/firestore-invite-rules.md` to the shared `dev_hub` Firestore project (coordinate with the team; not applied from this repo automatically). Pending invites cannot read progress data.
+3. **Firestore** — The mobile app creates `Workspaces/{workspaceId}/Stakeholders/{stakeholderId}` invites with an auto id, `status: pending`, `inviteToken`, `email`, and `workspaceName`. Email links are `/invite?workspaceId=&inviteId=&token=`. See `docs/firestore-invite-rules.md`.
+4. **Security rules** — `dev_hub` PR #29 lets an invitee accept or decline, but invitee reads and accepted report reads still need the additions in `docs/firestore-invite-rules.md`. Pending invites cannot read progress data.
 5. **Web Push / FCM**
    - Firebase Console → Project settings → Cloud Messaging → **Web Push certificates** → generate a key pair (VAPID).
    - Pass the public key as `--dart-define=FIREBASE_VAPID_KEY=...`.

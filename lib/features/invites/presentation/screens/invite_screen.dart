@@ -93,7 +93,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       },
       (invite) async {
         await ref.read(sessionNotifierProvider.notifier).refreshInvites();
-        ref.read(sessionNotifierProvider.notifier).selectWorkspace(invite.workspaceId);
+        ref
+            .read(sessionNotifierProvider.notifier)
+            .selectWorkspace(invite.workspaceId);
         if (!mounted) return;
         context.go(AppRoutes.portalWorkspace(invite.workspaceId));
       },
@@ -182,12 +184,24 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     }
 
     if (_error != null) {
+      final switchAccount = _error!.startsWith('Switch to ');
       return StateView(
         icon: Icons.error_outline,
         title: 'Invitation unavailable',
         message: _error!,
-        actionLabel: 'Go to home',
-        onAction: () => context.go(AppRoutes.home),
+        actionLabel: switchAccount ? 'Switch account' : 'Go to home',
+        onAction: switchAccount
+            ? () async {
+                final returnUrl = AppRoutes.inviteLink(
+                  workspaceId: widget.workspaceId,
+                  inviteId: widget.inviteId,
+                  inviteToken: widget.inviteToken,
+                );
+                await ref.read(sessionNotifierProvider.notifier).signOut();
+                if (!mounted) return;
+                context.go(AppRoutes.loginWithRedirect(returnUrl));
+              }
+            : () => context.go(AppRoutes.home),
       );
     }
 
@@ -198,7 +212,8 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
         title: 'Already accepted',
         message: 'You already have access to ${invite.workspaceName}.',
         actionLabel: 'Open project',
-        onAction: () => context.go(AppRoutes.portalWorkspace(invite.workspaceId)),
+        onAction: () =>
+            context.go(AppRoutes.portalWorkspace(invite.workspaceId)),
         iconBackground: AppColors.successContainer,
         iconColor: AppColors.onSuccessContainer,
       );

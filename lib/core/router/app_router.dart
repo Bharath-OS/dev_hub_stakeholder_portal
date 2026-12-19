@@ -30,7 +30,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = ref.read(sessionNotifierProvider);
       final path = state.matchedLocation;
-      final isPublic = path == AppRoutes.login ||
+      final isPublic =
+          path == AppRoutes.login ||
           path == AppRoutes.loggedOut ||
           path == AppRoutes.invite;
 
@@ -101,7 +102,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => InviteScreen(
           workspaceId: state.uri.queryParameters['workspaceId'] ?? '',
           inviteId: state.uri.queryParameters['inviteId'] ?? '',
-          inviteToken: state.uri.queryParameters['inviteToken'] ?? '',
+          inviteToken:
+              state.uri.queryParameters['token'] ??
+              state.uri.queryParameters['inviteToken'] ??
+              '',
         ),
       ),
       GoRoute(
@@ -110,9 +114,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '${AppRoutes.portal}/:workspaceId',
-        builder: (context, state) => PortalScreen(
-          workspaceId: state.pathParameters['workspaceId'],
-        ),
+        builder: (context, state) =>
+            PortalScreen(workspaceId: state.pathParameters['workspaceId']),
       ),
     ],
   );

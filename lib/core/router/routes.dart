@@ -20,7 +20,7 @@ class AppRoutes {
       queryParameters: {
         'workspaceId': workspaceId,
         'inviteId': inviteId,
-        'inviteToken': inviteToken,
+        'token': inviteToken,
       },
     ).toString();
   }

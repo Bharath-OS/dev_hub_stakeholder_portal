@@ -17,17 +17,27 @@ class WorkspaceInviteModel extends WorkspaceInvite {
     required String workspaceId,
     required String docId,
     required Map<String, dynamic> data,
-    required String workspaceName,
+    String? workspaceName,
   }) {
     return WorkspaceInviteModel(
       id: docId,
       workspaceId: workspaceId,
-      workspaceName: workspaceName,
-      email: (data['email'] as String? ?? docId).trim().toLowerCase(),
+      workspaceName:
+          data['workspaceName'] as String? ?? workspaceName ?? 'Project',
+      email: (data['email'] as String? ?? '').trim().toLowerCase(),
       inviteToken: data['inviteToken'] as String? ?? '',
       status: parseInviteStatus(data['status'] as String?),
-      invitedBy: data['invitedBy'] as String? ?? '',
+      invitedBy: _invitedByLabel(data['invitedBy']),
       linkedAuthUid: data['linkedAuthUid'] as String?,
     );
+  }
+
+  static String _invitedByLabel(dynamic raw) {
+    if (raw is String) return raw;
+    if (raw is Map) {
+      final name = raw['displayName'] ?? raw['name'] ?? raw['firebaseUid'];
+      return name?.toString() ?? '';
+    }
+    return '';
   }
 }

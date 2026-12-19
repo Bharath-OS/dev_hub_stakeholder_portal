@@ -19,10 +19,10 @@ void main() {
     expect(
       AppRoutes.inviteLink(
         workspaceId: 'ws-1',
-        inviteId: 'client@example.com',
+        inviteId: 'stakeholder-1',
         inviteToken: 'abc',
       ),
-      contains('inviteToken=abc'),
+      contains('token=abc'),
     );
   });
 }

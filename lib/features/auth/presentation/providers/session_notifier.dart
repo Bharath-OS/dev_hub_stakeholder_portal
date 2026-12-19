@@ -31,10 +31,18 @@ class SessionState {
 
   bool get isAuthenticated => authUser != null;
 
-  List<String> get acceptedWorkspaceIds =>
-      InviteAccess.acceptedWorkspaceIds(invites);
+  List<String> get acceptedWorkspaceIds {
+    final user = authUser;
+    if (user == null) return const [];
+    return InviteAccess.acceptedWorkspaceIds(
+      invites,
+      signedInEmail: user.email,
+      signedInUid: user.uid,
+    );
+  }
 
-  List<WorkspaceInvite> get pendingInvites => InviteAccess.pendingInvites(invites);
+  List<WorkspaceInvite> get pendingInvites =>
+      InviteAccess.pendingInvites(invites);
 
   bool get hasAnyInvite => invites.isNotEmpty;
 
@@ -205,5 +213,6 @@ class SessionNotifier extends Notifier<SessionState> {
   }
 }
 
-final sessionNotifierProvider =
-    NotifierProvider<SessionNotifier, SessionState>(SessionNotifier.new);
+final sessionNotifierProvider = NotifierProvider<SessionNotifier, SessionState>(
+  SessionNotifier.new,
+);

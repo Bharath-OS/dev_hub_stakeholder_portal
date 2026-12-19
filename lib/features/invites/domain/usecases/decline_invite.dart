@@ -30,28 +30,25 @@ class DeclineInvite {
             inviteId: inviteId,
           );
 
-    return resolved.fold(
-      (failure) async => left(failure),
-      (invite) async {
-        if (invite.email != user.email.trim().toLowerCase()) {
-          return left(
-            UnauthorizedFailure(
-              'This invitation was sent to ${invite.email}. Sign in with that Google account.',
-            ),
-          );
-        }
-        if (invite.status != InviteStatus.pending) {
-          return left(
-            const ValidationFailure('This invitation is no longer pending.'),
-          );
-        }
-        return _repository.respond(
-          workspaceId: workspaceId,
-          inviteId: inviteId,
-          status: InviteStatus.rejected,
-          linkedAuthUid: user.uid,
+    return resolved.fold((failure) async => left(failure), (invite) async {
+      if (invite.email != user.email.trim().toLowerCase()) {
+        return left(
+          UnauthorizedFailure(
+            'Switch to ${invite.email} to respond to this invitation.',
+          ),
         );
-      },
-    );
+      }
+      if (invite.status != InviteStatus.pending) {
+        return left(
+          const ValidationFailure('This invitation is no longer pending.'),
+        );
+      }
+      return _repository.respond(
+        workspaceId: workspaceId,
+        inviteId: inviteId,
+        status: InviteStatus.rejected,
+        linkedAuthUid: user.uid,
+      );
+    });
   }
 }

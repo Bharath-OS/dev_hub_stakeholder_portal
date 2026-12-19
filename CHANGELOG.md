@@ -5,14 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1+1] - 2026-12-19
+
+### Changed
+
+- Invite links now use `token` to match the emailed URL, and `inviteId` is the stakeholder document id.
+- Invite preview reads `workspaceName` from the stakeholder document.
+- Accept and decline write only `status`, `linkedAuthUid`, and `respondedAt`.
+- After accept, report access also requires `linkedAuthUid` to match the signed-in user when that field is set.
+
 ## [0.6.0+1] - 2026-12-19
 
 ### Changed
 
 - Stakeholder access now requires an explicit accept or decline per workspace.
-- Invite links use `/invite?workspaceId=&inviteId=&inviteToken=`.
+- Invite links use `/invite?workspaceId=&inviteId=&token=`.
 - Sign-in without a link opens a home list of accepted projects and pending invitations.
-- Progress data is readable only after `Workspaces/{workspaceId}/Stakeholders/{email}.status == accepted`.
+- Progress data is readable only after `Workspaces/{workspaceId}/Stakeholders/{stakeholderId}.status == accepted`.
 - Root `Stakeholders/{email}` is no longer used for access or FCM token storage.
 
 ## [0.5.0+1] - 2026-12-17

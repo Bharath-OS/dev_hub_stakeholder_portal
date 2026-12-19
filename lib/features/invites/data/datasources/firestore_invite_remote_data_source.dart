@@ -19,13 +19,6 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
         .doc(inviteId);
   }
 
-  Future<String> _workspaceName(String workspaceId) async {
-    final snap = await _firestore.collection('Workspaces').doc(workspaceId).get();
-    final data = snap.data();
-    if (data == null) return 'Project';
-    return data['Name'] as String? ?? 'Project';
-  }
-
   @override
   Future<List<WorkspaceInviteModel>> listForEmail(String email) async {
     final query = await _firestore
@@ -37,16 +30,11 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
     for (final doc in query.docs) {
       final workspaceId = doc.reference.parent.parent?.id;
       if (workspaceId == null) continue;
-      // Member docs also live under Workspaces/{id}/Members, not Stakeholders.
-      // Team member subcollections are named Members, so collectionGroup
-      // Stakeholders only returns workspace stakeholder invites.
-      final name = await _workspaceName(workspaceId);
       invites.add(
         WorkspaceInviteModel.fromFirestore(
           workspaceId: workspaceId,
           docId: doc.id,
           data: doc.data(),
-          workspaceName: name,
         ),
       );
     }
@@ -60,12 +48,10 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
   }) async {
     final snap = await _inviteRef(workspaceId, inviteId).get();
     if (!snap.exists || snap.data() == null) return null;
-    final name = await _workspaceName(workspaceId);
     return WorkspaceInviteModel.fromFirestore(
       workspaceId: workspaceId,
       docId: snap.id,
       data: snap.data()!,
-      workspaceName: name,
     );
   }
 
@@ -81,9 +67,11 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
       'status': inviteStatusValue(status),
       'respondedAt': FieldValue.serverTimestamp(),
       if (status == InviteStatus.accepted) 'linkedAuthUid': linkedAuthUid,
-      'updatedAt': FieldValue.serverTimestamp(),
     });
-    final updated = await getInvite(workspaceId: workspaceId, inviteId: inviteId);
+    final updated = await getInvite(
+      workspaceId: workspaceId,
+      inviteId: inviteId,
+    );
     if (updated == null) {
       throw StateError('Invitation disappeared after response.');
     }

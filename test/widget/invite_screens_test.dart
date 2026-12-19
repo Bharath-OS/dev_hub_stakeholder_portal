@@ -39,7 +39,7 @@ void main() {
     required InviteStatus status,
   }) {
     return WorkspaceInvite(
-      id: 'client@example.com',
+      id: 'stakeholder-$workspaceId',
       workspaceId: workspaceId,
       workspaceName: name,
       email: 'client@example.com',
@@ -63,12 +63,14 @@ void main() {
           signOutProvider.overrideWithValue(SignOut(auth)),
           inviteRepositoryProvider.overrideWithValue(invites),
           portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
-          connectivityServiceProvider.overrideWithValue(FakeConnectivityService()),
+          connectivityServiceProvider.overrideWithValue(
+            FakeConnectivityService(),
+          ),
         ],
         child: const MaterialApp(
           home: InviteScreen(
             workspaceId: 'ws-1',
-            inviteId: 'client@example.com',
+            inviteId: 'stakeholder-ws-1',
             inviteToken: 'token-ws-1',
           ),
         ),
@@ -79,8 +81,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('invite screen shows workspace name and accept decline actions',
-      (tester) async {
+  testWidgets('invite screen shows workspace name and accept decline actions', (
+    tester,
+  ) async {
     final auth = FakeAuthRepository(user: user);
     final invites = FakeInviteRepository(
       invites: [
@@ -120,7 +123,9 @@ void main() {
     expect(invites.invites.single.status, InviteStatus.rejected);
   });
 
-  testWidgets('home lists accepted projects and pending invites', (tester) async {
+  testWidgets('home lists accepted projects and pending invites', (
+    tester,
+  ) async {
     final auth = FakeAuthRepository(user: user);
     final invites = FakeInviteRepository(
       invites: [
@@ -129,11 +134,7 @@ void main() {
           name: 'Acme Portal',
           status: InviteStatus.accepted,
         ),
-        invite(
-          workspaceId: 'ws-2',
-          name: 'Beta',
-          status: InviteStatus.pending,
-        ),
+        invite(workspaceId: 'ws-2', name: 'Beta', status: InviteStatus.pending),
       ],
     );
 
@@ -146,7 +147,9 @@ void main() {
           signOutProvider.overrideWithValue(SignOut(auth)),
           inviteRepositoryProvider.overrideWithValue(invites),
           portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
-          connectivityServiceProvider.overrideWithValue(FakeConnectivityService()),
+          connectivityServiceProvider.overrideWithValue(
+            FakeConnectivityService(),
+          ),
         ],
         child: const MaterialApp(home: HomeScreen()),
       ),

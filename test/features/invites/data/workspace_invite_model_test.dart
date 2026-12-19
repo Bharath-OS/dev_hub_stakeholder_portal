@@ -6,30 +6,31 @@ void main() {
   test('parses workspace stakeholder invite fields', () {
     final invite = WorkspaceInviteModel.fromFirestore(
       workspaceId: 'ws-1',
-      docId: 'client@example.com',
+      docId: 'stakeholder-1',
       data: {
         'email': 'Client@Example.com',
         'inviteToken': 'abc',
         'status': 'pending',
-        'invitedBy': 'admin-1',
+        'workspaceName': 'Acme Portal',
+        'invitedBy': {'firebaseUid': 'admin-uid', 'displayName': 'Ada'},
         'linkedAuthUid': null,
       },
-      workspaceName: 'Acme Portal',
     );
 
+    expect(invite.id, 'stakeholder-1');
     expect(invite.email, 'client@example.com');
     expect(invite.status, InviteStatus.pending);
     expect(invite.inviteToken, 'abc');
     expect(invite.workspaceName, 'Acme Portal');
+    expect(invite.invitedBy, 'Ada');
   });
 
-  test('unknown status maps to pending so access stays closed', () {
+  test('unknown status does not stay pending', () {
     final invite = WorkspaceInviteModel.fromFirestore(
       workspaceId: 'ws-1',
-      docId: 'client@example.com',
+      docId: 'stakeholder-1',
       data: {'email': 'client@example.com', 'status': 'mystery'},
-      workspaceName: 'Acme',
     );
-    expect(invite.status, InviteStatus.pending);
+    expect(invite.status, InviteStatus.rejected);
   });
 }

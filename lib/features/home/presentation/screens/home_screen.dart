@@ -4,8 +4,8 @@ import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
-import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/invite_status.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/workspace_invite.dart';
+import 'package:dev_hub_stakeholder_portal/features/invites/domain/invite_access.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,9 +37,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     await result.fold(
       (failure) async {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
       (accepted) async {
         await ref.read(sessionNotifierProvider.notifier).refreshInvites();
@@ -60,9 +60,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     await result.fold(
       (failure) async {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
       (_) async {
         await ref.read(sessionNotifierProvider.notifier).refreshInvites();
@@ -73,9 +73,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionNotifierProvider);
-    final accepted = session.invites
-        .where((invite) => invite.status == InviteStatus.accepted)
-        .toList();
+    final user = session.authUser;
+    final accepted = user == null
+        ? const <WorkspaceInvite>[]
+        : session.invites
+              .where(
+                (invite) => InviteAccess.canReadProgress(
+                  invite: invite,
+                  signedInEmail: user.email,
+                  signedInUid: user.uid,
+                ),
+              )
+              .toList();
     final pending = session.pendingInvites;
     final padding = ResponsiveLayout.pagePadding(context);
 
@@ -91,7 +100,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
             child: Text(
               'Log out',
-              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.onSurface,
+              ),
             ),
           ),
         ],
@@ -102,16 +113,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Text('Accepted projects', style: AppTextStyles.title),
           const SizedBox(height: 12),
           if (accepted.isEmpty)
-            const Text(
-              'No accepted projects yet.',
-              style: AppTextStyles.body,
-            )
+            const Text('No accepted projects yet.', style: AppTextStyles.body)
           else
             ...accepted.map(
               (invite) => _ProjectTile(
                 title: invite.workspaceName,
                 subtitle: 'Open stakeholder report',
-                onTap: () => context.go(AppRoutes.portalWorkspace(invite.workspaceId)),
+                onTap: () =>
+                    context.go(AppRoutes.portalWorkspace(invite.workspaceId)),
               ),
             ),
           if (pending.isNotEmpty) ...[
@@ -156,7 +165,9 @@ class _ProjectTile extends StatelessWidget {
         child: ListTile(
           title: Text(
             title,
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.onSurface,
+            ),
           ),
           subtitle: Text(subtitle, style: AppTextStyles.caption),
           trailing: const Icon(Icons.chevron_right, color: AppColors.outline),
@@ -195,7 +206,9 @@ class _PendingTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             invite.workspaceName,
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.onSurface,
+            ),
           ),
           const SizedBox(height: 12),
           Row(
