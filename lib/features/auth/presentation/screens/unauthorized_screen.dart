@@ -11,14 +11,19 @@ class UnauthorizedScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final email = ref.watch(sessionNotifierProvider).authUser?.email ?? '';
+    final session = ref.watch(sessionNotifierProvider);
+    final email = session.authUser?.email ?? '';
+    final loadError = session.errorMessage;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: StateView(
         icon: Icons.lock_outline,
-        title: 'No project access',
+        title: loadError == null
+            ? 'No project access'
+            : 'Could not load invitations',
         message:
+            loadError ??
             "The Google account $email has no stakeholder invitation. Ask your project admin to invite this email, then open the link they send.",
         actionLabel: 'Sign in with another account',
         onAction: () async {

@@ -33,8 +33,12 @@ final connectivityServiceProvider = Provider<ConnectivityService>((ref) {
   return ConnectivityPlusService(connectivity: Connectivity());
 });
 
-final firebaseAuthProvider = Provider<FirebaseAuth>((ref) => FirebaseAuth.instance);
-final firestoreProvider = Provider<FirebaseFirestore>((ref) => FirebaseFirestore.instance);
+final firebaseAuthProvider = Provider<FirebaseAuth>(
+  (ref) => FirebaseAuth.instance,
+);
+final firestoreProvider = Provider<FirebaseFirestore>(
+  (ref) => FirebaseFirestore.instance,
+);
 final firebaseMessagingProvider = Provider<FirebaseMessaging?>((ref) {
   try {
     return FirebaseMessaging.instance;
@@ -49,8 +53,10 @@ final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>((ref) {
 
 final stakeholdersRemoteDataSourceProvider =
     Provider<StakeholdersRemoteDataSource>((ref) {
-  return FirestoreStakeholdersRemoteDataSource(ref.watch(firestoreProvider));
-});
+      return FirestoreStakeholdersRemoteDataSource(
+        ref.watch(firestoreProvider),
+      );
+    });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepositoryImpl(
@@ -60,7 +66,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 final inviteRemoteDataSourceProvider = Provider<InviteRemoteDataSource>((ref) {
-  return FirestoreInviteRemoteDataSource(ref.watch(firestoreProvider));
+  return FirestoreInviteRemoteDataSource(
+    ref.watch(firestoreProvider),
+    ref.watch(firebaseAuthProvider),
+  );
 });
 
 final inviteRepositoryProvider = Provider<InviteRepository>((ref) {
@@ -83,7 +92,9 @@ final portalRepositoryProvider = Provider<PortalRepository>((ref) {
   return PortalRepositoryImpl(ref.watch(firestoreProvider));
 });
 
-final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
+final notificationsRepositoryProvider = Provider<NotificationsRepository>((
+  ref,
+) {
   final messaging = ref.watch(firebaseMessagingProvider);
   if (messaging == null) {
     return NoopNotificationsRepository();
@@ -101,4 +112,3 @@ final signInWithGoogleProvider = Provider((ref) {
 final signOutProvider = Provider((ref) {
   return SignOut(ref.watch(authRepositoryProvider));
 });
-

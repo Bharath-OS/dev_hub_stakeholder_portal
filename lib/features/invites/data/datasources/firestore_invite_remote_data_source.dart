@@ -2,11 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/data/datasources/invite_remote_data_source.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/data/models/workspace_invite_model.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/invite_status.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
-  FirestoreInviteRemoteDataSource(this._firestore);
+  FirestoreInviteRemoteDataSource(this._firestore, this._auth);
 
   final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
 
   DocumentReference<Map<String, dynamic>> _inviteRef(
     String workspaceId,
@@ -19,6 +21,17 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
         .doc(inviteId);
   }
 
+  DocumentReference<Map<String, dynamic>> _accessRef(
+    String workspaceId,
+    String uid,
+  ) {
+    return _firestore
+        .collection('Workspaces')
+        .doc(workspaceId)
+        .collection('StakeholderAccess')
+        .doc(uid);
+  }
+
   @override
   Future<List<WorkspaceInviteModel>> listForEmail(String email) async {
     final query = await _firestore
@@ -28,15 +41,19 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
 
     final invites = <WorkspaceInviteModel>[];
     for (final doc in query.docs) {
-      final workspaceId = doc.reference.parent.parent?.id;
-      if (workspaceId == null) continue;
-      invites.add(
-        WorkspaceInviteModel.fromFirestore(
-          workspaceId: workspaceId,
-          docId: doc.id,
-          data: doc.data(),
-        ),
+      final segments = doc.reference.path.split('/');
+      if (segments.length != 4 ||
+          segments[0] != 'Workspaces' ||
+          segments[2] != 'Stakeholders') {
+        continue;
+      }
+      final invite = WorkspaceInviteModel.fromFirestore(
+        workspaceId: segments[1],
+        docId: doc.id,
+        data: doc.data(),
       );
+      await _ensureReportAccess(invite);
+      invites.add(invite);
     }
     return invites;
   }
@@ -75,6 +92,20 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
     if (updated == null) {
       throw StateError('Invitation disappeared after response.');
     }
+    await _ensureReportAccess(updated);
     return updated;
+  }
+
+  Future<void> _ensureReportAccess(WorkspaceInviteModel invite) async {
+    final user = _auth.currentUser;
+    if (user == null || invite.status != InviteStatus.accepted) return;
+    if (invite.linkedAuthUid != user.uid) return;
+    if (invite.email != (user.email ?? '').trim().toLowerCase()) return;
+
+    await _accessRef(invite.workspaceId, user.uid).set({
+      'stakeholderId': invite.id,
+      'email': invite.email,
+      'linkedAuthUid': user.uid,
+    });
   }
 }

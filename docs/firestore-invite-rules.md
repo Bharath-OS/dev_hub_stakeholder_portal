@@ -46,46 +46,38 @@ The portal loads `Workspaces/{workspaceId}/Stakeholders/{inviteId}` with a clien
 
 Home can accept or decline a pending invite that was already listed for the signed-in email. The email link still requires the token.
 
-## Current rules on `dev_hub` PR #29
+## Rules deployed for the portal
 
-Invitee self-response is allowed when the Auth email matches, the doc is pending, and the update touches only `status`, `linkedAuthUid`, and `respondedAt`. Immutable fields are `email`, `inviteToken`, `workspaceName`, `invitedBy`, and `invitedAt`.
+`firestore.rules` in this repo starts from the ruleset that was live on project `devhub-d1367` and adds stakeholder access. Deploying `dev_hub` rules that omit these matches removes portal access again.
 
-Invitee reads are not allowed yet:
-
-```
-allow read, list: if isWorkspaceAdmin(workspaceId);
-```
-
-The portal loads invites with a client `get` and a collection-group query on `email`. Both fail for an invitee until rules allow those reads. Workspace, team, task, milestone, and announcement reads are still member-only, so an accepted stakeholder cannot load the report until those reads are granted too.
-
-FCM fields (`fcmTokens`, `notificationsEnabled`) are outside the invitee update allowlist. Token writes after accept will be denied until rules allow them.
-
-## Rules the portal needs
-
-Stakeholder docs use auto ids, so rules cannot look up an invite by `Stakeholders/{auth.uid}` or `Stakeholders/{email}`. Invitee access has to match `resource.data.email` (and, after accept, `linkedAuthUid`).
+Invitee reads match the signed-in Google email:
 
 ```
-function stakeholderEmail() {
-  return request.auth.token.email.lower();
-}
-
-function isInvitee() {
-  return request.auth != null
-      && request.auth.token.email != null
-      && resource.data.email == stakeholderEmail();
-}
-
-match /Workspaces/{workspaceId}/Stakeholders/{stakeholderId} {
-  allow get, list: if isWorkspaceAdmin(workspaceId) || isInvitee();
-}
+allow get, list: if isWorkspaceAdmin(workspaceId) || isInviteeDoc();
 
 match /{path=**}/Stakeholders/{stakeholderId} {
-  allow read: if isInvitee();
+  allow get, list: if isInviteeDoc();
 }
 ```
 
-Accepted report reads still need `Workspaces`, `Members`, `Milestones`, `Announcements`, `Teams`, and `Tasks` reads for a caller who has an accepted stakeholder doc on that workspace. Those grants are not in PR #29 today.
+The home query must be `collectionGroup('Stakeholders').where('email', isEqualTo: signedInEmail)`. Stored `email` values must be lowercase.
 
-Create a collection-group index on `Stakeholders.email`.
+Accept and decline stay limited to `status`, `linkedAuthUid`, and `respondedAt` while the invite is pending. After accept, the invitee may update only `fcmTokens`, `notificationsEnabled`, and `updatedAt`.
+
+Rules cannot search auto-id invite docs, so report reads use a lookup written by the portal:
+
+```
+Workspaces/{workspaceId}/StakeholderAccess/{authUid}
+  stakeholderId, email, linkedAuthUid
+```
+
+The portal writes that doc after accept, and again when an already accepted invite is loaded. Workspace, member, team, task, milestone, and announcement reads are allowed only while that lookup exists and the invite is still `accepted` for the same email and Auth uid. Pending invites cannot read progress. Messages, calls, and invitations stay member-only.
+
+## Indexes
+
+Collection-group queries need:
+
+- `Stakeholders.email` collection-group scope
+- `Stakeholders` collection-group composite on `email` and `status`, used when saving an FCM token
 
 Admin create and re-invite stay in the mobile app. The portal never creates invites.

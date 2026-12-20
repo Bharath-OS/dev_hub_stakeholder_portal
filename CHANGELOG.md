@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2+1] - 2026-12-20
+
+### Fixed
+
+- Sign-in lists nested workspace invitations instead of the old root `Stakeholders/{email}` document.
+- Invite load failures show the permission or query error instead of a generic no-access message.
+- After accept, the portal writes `Workspaces/{workspaceId}/StakeholderAccess/{uid}` so report reads can be granted.
+
+### Added
+
+- Firestore rules, collection-group indexes, and Hosting config for the stakeholder site.
+
 ## [0.6.1+1] - 2026-12-19
 
 ### Changed
