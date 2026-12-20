@@ -4,8 +4,8 @@
       "collectionGroup": "Teams",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "member ids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "Created At", "order": "DESCENDING" }
+        { "fieldPath": "`member ids`", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "`Created At`", "order": "DESCENDING" }
       ]
     },
     {
@@ -13,7 +13,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "memberUids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "Created At", "order": "ASCENDING" }
+        { "fieldPath": "`Created At`", "order": "ASCENDING" }
       ]
     },
     {
@@ -21,7 +21,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "memberUids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "Created At", "order": "DESCENDING" }
+        { "fieldPath": "`Created At`", "order": "DESCENDING" }
       ]
     },
     {
