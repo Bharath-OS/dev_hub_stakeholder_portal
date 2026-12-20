@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(buildScope(auth: FakeAuthRepository()));
     await tester.pump();
 
-    expect(find.text('Welcome to DevHub'), findsOneWidget);
+    expect(find.text('DevHub Stakeholder Portal'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 

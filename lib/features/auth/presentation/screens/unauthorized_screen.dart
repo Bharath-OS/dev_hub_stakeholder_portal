@@ -2,6 +2,7 @@ import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
+import 'package:dev_hub_stakeholder_portal/core/widgets/stakeholder_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ class UnauthorizedScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: const StakeholderAppBar(),
       body: StateView(
         icon: Icons.lock_outline,
         title: loadError == null

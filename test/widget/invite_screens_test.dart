@@ -156,9 +156,19 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
 
+    expect(find.text('Your Projects'), findsOneWidget);
+    expect(find.text('DevHub Stakeholder Portal'), findsOneWidget);
     expect(find.text('Acme Portal'), findsOneWidget);
+    expect(find.text('Workspace Admin'), findsOneWidget);
+    expect(find.text('40%'), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Pending invitation'), findsOneWidget);
+    expect(find.text('Invitations'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('client@example.com'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 }

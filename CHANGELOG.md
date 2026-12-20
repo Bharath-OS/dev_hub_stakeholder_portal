@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0+1] - 2026-12-20
+
+### Changed
+
+- Signed-in stakeholders land on Your Projects, including when they have only one project.
+- The home screen shows the DevHub logo, portal name, notifications, and an account menu with the signed-in email and log out.
+- Each project card shows the workspace image, name, admin names, and progress.
+- Report dates are shown as readable dates instead of raw timestamps.
+
+### Added
+
+- DevHub logo as the site favicon and app icons.
+
 ## [0.6.3+1] - 2026-12-20
 
 ### Fixed

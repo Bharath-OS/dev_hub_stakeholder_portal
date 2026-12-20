@@ -13,6 +13,7 @@ import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/team_
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/workspace_overview.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/progress_calculator.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/repositories/portal_repository.dart';
+import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/project_card.dart';
 import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/workspace_summary.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -39,7 +40,8 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Either<Failure, AuthUser>> signInWithGoogle() async {
-    final signedIn = user ??
+    final signedIn =
+        user ??
         const AuthUser(
           uid: 'uid-1',
           email: 'client@example.com',
@@ -74,11 +76,13 @@ class FakePortalRepository implements PortalRepository {
   FakePortalRepository({
     this.portalData,
     this.summaries = const [],
+    this.cards = const [],
     this.failure,
   });
 
   final PortalData? portalData;
   final List<WorkspaceSummary> summaries;
+  final List<ProjectCard> cards;
   final Failure? failure;
 
   @override
@@ -96,6 +100,28 @@ class FakePortalRepository implements PortalRepository {
   ) async {
     if (failure != null) return left(failure!);
     return right(summaries);
+  }
+
+  @override
+  Future<Either<Failure, List<ProjectCard>>> listProjectCards(
+    List<String> workspaceIds,
+  ) async {
+    if (failure != null) return left(failure!);
+    if (cards.isNotEmpty) return right(cards);
+    return right(
+      workspaceIds
+          .map(
+            (id) => ProjectCard(
+              id: id,
+              name: id == 'ws-1' ? 'Acme Portal' : id,
+              avatarUrl: '',
+              adminNames: const ['Workspace Admin'],
+              progressPercent: 40,
+              progressLabel: '2 of 5 tasks done',
+            ),
+          )
+          .toList(),
+    );
   }
 }
 

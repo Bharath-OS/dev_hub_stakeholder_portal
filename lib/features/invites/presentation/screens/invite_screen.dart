@@ -3,6 +3,7 @@ import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
+import 'package:dev_hub_stakeholder_portal/core/widgets/stakeholder_app_bar.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/invite_status.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/workspace_invite.dart';
@@ -146,6 +147,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: session.isAuthenticated ? const StakeholderAppBar() : null,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
