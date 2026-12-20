@@ -61,7 +61,7 @@ class LoginScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 8),
                             const Text(
-                              'Sign in with the Google account your project admin added as a stakeholder.',
+                              'Sign in with the Google account that received the invitation.',
                               style: AppTextStyles.body,
                             ),
                             if (session.errorMessage != null) ...[
