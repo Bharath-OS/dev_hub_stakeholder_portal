@@ -29,9 +29,9 @@ Each feature uses `domain/`, `data/`, and `presentation/` where applicable.
 ## Auth & access
 
 1. `FirebaseAuth.signInWithPopup(GoogleAuthProvider())` via `AuthRemoteDataSource`.
-2. Lowercase email lookup: `Stakeholders/{email}`.
-3. Missing doc, `active == false`, or empty `workspaceIds` → `/no-access`.
-4. On success, merge `authUid`, profile fields, `lastLoginAt`.
+2. Load `Workspaces/{workspaceId}/Stakeholders` invites for the signed-in email. Access to a project report requires `status == accepted`.
+3. No invites for this Google account → `/no-access`.
+4. Invite links must match `token` and the invited email before Accept or Decline.
 
 ## Portal data
 

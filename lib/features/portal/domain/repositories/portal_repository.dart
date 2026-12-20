@@ -5,6 +5,7 @@ import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/miles
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/team_member.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/workspace_overview.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/progress_calculator.dart';
+import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/project_card.dart';
 import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/workspace_summary.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -39,6 +40,10 @@ class PortalData {
 
 abstract class PortalRepository {
   Future<Either<Failure, List<WorkspaceSummary>>> listWorkspaceSummaries(
+    List<String> workspaceIds,
+  );
+
+  Future<Either<Failure, List<ProjectCard>>> listProjectCards(
     List<String> workspaceIds,
   );
 

@@ -1,11 +1,11 @@
 {
-    "name": "dev_hub_stakeholder_portal",
-    "short_name": "dev_hub_stakeholder_portal",
+    "name": "DevHub Stakeholder Portal",
+    "short_name": "DevHub",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#2D1ACE",
+    "theme_color": "#2D1ACE",
+    "description": "Read-only project progress for invited DevHub stakeholders.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

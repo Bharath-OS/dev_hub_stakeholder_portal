@@ -1,7 +1,10 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
+import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
+import 'package:dev_hub_stakeholder_portal/core/utils/portal_dates.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
+import 'package:dev_hub_stakeholder_portal/core/widgets/stakeholder_app_bar.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/announcement_item.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
@@ -10,12 +13,8 @@ import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/team_
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/repositories/portal_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/presentation/providers/portal_notifier.dart';
-import 'package:dev_hub_stakeholder_portal/features/portal/presentation/widgets/portal_top_bar.dart';
-import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
-import 'package:dev_hub_stakeholder_portal/features/projects/presentation/widgets/project_selection_modal.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PortalScreen extends ConsumerStatefulWidget {
@@ -29,7 +28,6 @@ class PortalScreen extends ConsumerStatefulWidget {
 
 class _PortalScreenState extends ConsumerState<PortalScreen> {
   TaskWorkflowStatus? _featureFilter;
-  bool _modalScheduled = false;
 
   @override
   void initState() {
@@ -47,97 +45,45 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
 
   Future<void> _bootstrap() async {
     final session = ref.read(sessionNotifierProvider);
-    final stakeholder = session.stakeholder;
-    if (stakeholder == null) return;
+    final workspaceIds = session.acceptedWorkspaceIds;
+    if (workspaceIds.isEmpty) return;
 
     await ref
         .read(portalNotifierProvider.notifier)
-        .loadWorkspaces(stakeholder.workspaceIds);
+        .loadWorkspaces(workspaceIds);
     _loadPortal();
-    _maybeShowProjectPicker();
   }
 
   void _loadPortal() {
     final session = ref.read(sessionNotifierProvider);
     final workspaceId = widget.workspaceId ?? session.selectedWorkspaceId;
     if (workspaceId == null) return;
+    if (!session.hasAccepted(workspaceId)) return;
     ref.read(portalNotifierProvider.notifier).loadPortal(workspaceId);
-  }
-
-  void _maybeShowProjectPicker() {
-    final session = ref.read(sessionNotifierProvider);
-    if (!session.shouldShowProjectPicker || _modalScheduled) return;
-    final summaries = ref.read(portalNotifierProvider).workspaceSummaries;
-    if (summaries.length <= 1) {
-      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
-      return;
-    }
-
-    _modalScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await showProjectSelectionModal(
-        context: context,
-        workspaces: summaries,
-        onSelected: (workspaceId) {
-          ref.read(sessionNotifierProvider.notifier).selectWorkspace(
-                workspaceId,
-                fromLoginPicker: true,
-              );
-          if (mounted) {
-            context.go(AppRoutes.portalWorkspace(workspaceId));
-          }
-        },
-      );
-      ref.read(sessionNotifierProvider.notifier).clearProjectPickerFlag();
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionNotifierProvider);
     final portalState = ref.watch(portalNotifierProvider);
-
-    ref.listen(sessionNotifierProvider, (previous, next) {
-      if (next.shouldShowProjectPicker && !_modalScheduled) {
-        _maybeShowProjectPicker();
-      }
-    });
     final online = ref.watch(connectivityServiceProvider).isOnline;
-    final workspaceId =
-        widget.workspaceId ?? session.selectedWorkspaceId ?? '';
-
     final padding = ResponsiveLayout.pagePadding(context);
     final isDesktop = ResponsiveLayout.isDesktop(context);
 
     return Scaffold(
-      backgroundColor: AppColors.surfaceContainerLow,
+      backgroundColor: AppColors.background,
+      appBar: const StakeholderAppBar(),
       body: Column(
         children: [
-          PortalTopBar(
-            currentWorkspaceName:
-                portalState.data?.workspace.name ?? 'Project',
-            workspaces: portalState.workspaceSummaries,
-            currentWorkspaceId: workspaceId,
-            stakeholderEmail: session.authUser?.email ?? '',
-            stakeholderName: session.authUser?.displayName ??
-                session.stakeholder?.displayName ??
-                'Stakeholder',
-            stakeholderPhoto: session.authUser?.photoUrl ?? '',
+          _ReportToolbar(
+            workspaceName: portalState.data?.workspace.name ?? 'Project',
+            onBack: () => context.go(AppRoutes.home),
           ),
           if (!online)
             const OfflineBanner(
-              message:
-                  "You're offline. Showing the last loaded data.",
+              message: "You're offline. Showing the last loaded data.",
             ),
           Expanded(
-            child: _buildBody(
-              context,
-              portalState,
-              padding,
-              isDesktop,
-              online,
-            ),
+            child: _buildBody(context, portalState, padding, isDesktop, online),
           ),
         ],
       ),
@@ -182,19 +128,20 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
       );
     }
 
-    final activeTasks = data.tasks
-        .where(
-          (t) =>
-              t.status == TaskWorkflowStatus.inProgress ||
-              t.status == TaskWorkflowStatus.inReview,
-        )
-        .toList()
-      ..sort((a, b) {
-        if (a.status != b.status) {
-          return a.status == TaskWorkflowStatus.inReview ? -1 : 1;
-        }
-        return (b.updatedAt ?? '').compareTo(a.updatedAt ?? '');
-      });
+    final activeTasks =
+        data.tasks
+            .where(
+              (t) =>
+                  t.status == TaskWorkflowStatus.inProgress ||
+                  t.status == TaskWorkflowStatus.inReview,
+            )
+            .toList()
+          ..sort((a, b) {
+            if (a.status != b.status) {
+              return a.status == TaskWorkflowStatus.inReview ? -1 : 1;
+            }
+            return (b.updatedAt ?? '').compareTo(a.updatedAt ?? '');
+          });
 
     final filteredTasks = _featureFilter == null
         ? activeTasks
@@ -208,9 +155,13 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _projectHeader(data.workspace.name, data.workspace.description,
-                  data.workspace.organizationName, data.workspace.updatedAt,
-                  data.workspace.avatarUrl),
+              _projectHeader(
+                data.workspace.name,
+                data.workspace.description,
+                data.workspace.organizationName,
+                data.workspace.updatedAt,
+                data.workspace.avatarUrl,
+              ),
               const SizedBox(height: 24),
               if (isDesktop)
                 Row(
@@ -246,22 +197,20 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
                 child: data.milestones.isEmpty
                     ? const _SectionEmpty(message: 'No milestones yet')
                     : Column(
-                        children:
-                            data.milestones
-                                .map((m) => _MilestoneRow(m))
-                                .toList(),
+                        children: data.milestones
+                            .map((m) => _MilestoneRow(m))
+                            .toList(),
                       ),
               ),
               const SizedBox(height: 16),
               SectionCard(
                 title: 'The team',
                 child: data.teams.isEmpty
-                    ? const _SectionEmpty(
-                        message: 'No team members added yet',
-                      )
+                    ? const _SectionEmpty(message: 'No team members added yet')
                     : Column(
-                        children:
-                            data.teams.map((team) => _TeamBlock(team)).toList(),
+                        children: data.teams
+                            .map((team) => _TeamBlock(team))
+                            .toList(),
                       ),
               ),
               if (data.announcements.isNotEmpty) ...[
@@ -330,7 +279,50 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
   }
 }
 
-// Header + sections widgets below in same file for brevity
+class _ReportToolbar extends StatelessWidget {
+  const _ReportToolbar({required this.workspaceName, required this.onBack});
+
+  final String workspaceName;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: [
+          TextButton.icon(
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text('Your Projects'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              workspaceName,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _lastUpdatedLabel(String? updatedAt, String org) {
+  final formatted = PortalDates.format(updatedAt);
+  final updated = formatted.isEmpty ? '—' : formatted;
+  if (org.trim().isEmpty) return 'Last updated $updated';
+  return 'Last updated $updated · $org';
+}
 
 Widget _projectHeader(
   String name,
@@ -364,7 +356,7 @@ Widget _projectHeader(
             ],
             const SizedBox(height: 4),
             Text(
-              'Last updated ${updatedAt ?? '—'} · $org',
+              _lastUpdatedLabel(updatedAt, org),
               style: AppTextStyles.caption,
             ),
           ],
@@ -385,10 +377,6 @@ Widget _progressHero(PortalData data) {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'OVERALL PROGRESS',
-          style: AppTextStyles.overline.copyWith(color: AppColors.onPrimary),
-        ),
         Text(
           '${progress.percent}%',
           style: AppTextStyles.display.copyWith(color: AppColors.onPrimary),
@@ -421,17 +409,17 @@ Widget _kpiGrid(PortalData data, {required bool compact}) {
   final progress = data.progress;
   final tiles = [
     _KpiTile('To Do', progress.todoCount, TaskWorkflowStatus.todo),
-    _KpiTile('In Progress', progress.inProgressCount, TaskWorkflowStatus.inProgress),
+    _KpiTile(
+      'In Progress',
+      progress.inProgressCount,
+      TaskWorkflowStatus.inProgress,
+    ),
     _KpiTile('In Review', progress.inReviewCount, TaskWorkflowStatus.inReview),
     _KpiTile('Done', progress.doneCount, TaskWorkflowStatus.done),
   ];
 
   final children = [
-    ...tiles.map(
-      (tile) => Expanded(
-        child: tile,
-      ),
-    ),
+    ...tiles.map((tile) => Expanded(child: tile)),
     if (progress.overdueCount > 0)
       Expanded(
         child: _KpiTile(
@@ -491,9 +479,7 @@ class _KpiTile extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.caption.copyWith(
-              color: isOverdue
-                  ? AppColors.onErrorContainer
-                  : AppColors.outline,
+              color: isOverdue ? AppColors.onErrorContainer : AppColors.outline,
             ),
           ),
         ],
@@ -508,11 +494,8 @@ class _FeatureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parsed = task.updatedAt == null
-        ? null
-        : DateTime.tryParse(task.updatedAt!);
-    final updated =
-        parsed == null ? 'recently' : DateFormat.yMMMd().format(parsed);
+    final updated = PortalDates.format(task.updatedAt);
+    final due = PortalDates.format(task.dueDate);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -525,8 +508,9 @@ class _FeatureRow extends StatelessWidget {
               children: [
                 Text(
                   task.title,
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.onSurface),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.onSurface,
+                  ),
                 ),
                 Text(task.teamName, style: AppTextStyles.caption),
                 const SizedBox(height: 4),
@@ -536,7 +520,8 @@ class _FeatureRow extends StatelessWidget {
                   children: [
                     StatusChip(status: task.status),
                     PriorityChip(priority: task.priority),
-                    if (task.linkedPr != null) PrBadge(linkedPr: task.linkedPr!),
+                    if (task.linkedPr != null)
+                      PrBadge(linkedPr: task.linkedPr!),
                   ],
                 ),
               ],
@@ -545,14 +530,15 @@ class _FeatureRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (task.dueDate != null)
+              if (due.isNotEmpty)
                 Text(
-                  'Due ${task.dueDate}',
+                  'Due $due',
                   style: AppTextStyles.caption.copyWith(
                     color: task.isOverdue ? AppColors.error : AppColors.outline,
                   ),
                 ),
-              Text('Updated $updated', style: AppTextStyles.caption),
+              if (updated.isNotEmpty)
+                Text('Updated $updated', style: AppTextStyles.caption),
             ],
           ),
         ],
@@ -577,8 +563,9 @@ class _MilestoneRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   milestone.title,
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.onSurface),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.onSurface,
+                  ),
                 ),
               ),
               StatusChip(
@@ -589,9 +576,9 @@ class _MilestoneRow extends StatelessWidget {
             ],
           ),
           Text(
-            milestone.dueDate == null
+            PortalDates.format(milestone.dueDate).isEmpty
                 ? 'No due date'
-                : 'Due ${milestone.dueDate}',
+                : 'Due ${PortalDates.format(milestone.dueDate)}',
             style: AppTextStyles.caption.copyWith(
               color: milestone.isOverdue ? AppColors.error : AppColors.outline,
             ),
@@ -623,8 +610,8 @@ class _TeamBlock extends StatelessWidget {
     final columns = ResponsiveLayout.isDesktop(context)
         ? 4
         : ResponsiveLayout.isTablet(context)
-            ? 3
-            : 2;
+        ? 3
+        : 2;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -633,7 +620,9 @@ class _TeamBlock extends StatelessWidget {
         children: [
           Text(
             '${team.name} · ${team.membersCount} members',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.onSurface,
+            ),
           ),
           const SizedBox(height: 8),
           GridView.builder(
@@ -658,8 +647,9 @@ class _TeamBlock extends StatelessWidget {
                   children: [
                     MemberAvatar(
                       name: member.name,
-                      imageUrl:
-                          member.avatarUrl.isEmpty ? null : member.avatarUrl,
+                      imageUrl: member.avatarUrl.isEmpty
+                          ? null
+                          : member.avatarUrl,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -669,8 +659,9 @@ class _TeamBlock extends StatelessWidget {
                           Text(
                             member.name,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyMedium
-                                .copyWith(color: AppColors.onSurface),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.onSurface,
+                            ),
                           ),
                           Text(member.login, style: AppTextStyles.caption),
                           Container(
@@ -721,8 +712,9 @@ class _AnnouncementRow extends StatelessWidget {
         children: [
           Text(
             item.title,
-            style:
-                AppTextStyles.bodyMedium.copyWith(color: AppColors.onSurface),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.onSurface,
+            ),
           ),
           Text(item.body, maxLines: 3, overflow: TextOverflow.ellipsis),
           Text(

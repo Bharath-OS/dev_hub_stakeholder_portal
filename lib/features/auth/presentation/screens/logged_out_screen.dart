@@ -13,7 +13,7 @@ class LoggedOutScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: StateView(
         icon: Icons.check_circle_outline,
-        title: "You've been logged out",
+        title: "You're signed out",
         message: 'Sign in again to view your projects.',
         actionLabel: 'Sign in again',
         onAction: () => context.go(AppRoutes.login),

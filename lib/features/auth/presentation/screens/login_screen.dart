@@ -2,6 +2,7 @@ import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
+import 'package:dev_hub_stakeholder_portal/core/widgets/devhub_logo.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/portal_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,19 +50,17 @@ class LoginScreen extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const MemberAvatar(name: 'DevHub', size: 48),
+                            const DevHubLogo(size: 56),
                             const SizedBox(height: 16),
-                            Text('STAKEHOLDER PORTAL', style: AppTextStyles.overline),
-                            const SizedBox(height: 8),
                             Text(
-                              'Welcome to DevHub',
+                              'DevHub Stakeholder Portal',
                               style: isMobile
                                   ? AppTextStyles.displayMobile
                                   : AppTextStyles.heading,
                             ),
                             const SizedBox(height: 8),
                             const Text(
-                              'Sign in with the Google account your project admin added as a stakeholder.',
+                              'Sign in with the Google account that received the invitation.',
                               style: AppTextStyles.body,
                             ),
                             if (session.errorMessage != null) ...[
@@ -83,9 +82,10 @@ class LoginScreen extends ConsumerWidget {
                                     Expanded(
                                       child: Text(
                                         session.errorMessage!,
-                                        style: AppTextStyles.bodyMedium.copyWith(
-                                          color: AppColors.onErrorContainer,
-                                        ),
+                                        style: AppTextStyles.bodyMedium
+                                            .copyWith(
+                                              color: AppColors.onErrorContainer,
+                                            ),
                                       ),
                                     ),
                                   ],
@@ -100,8 +100,8 @@ class LoginScreen extends ConsumerWidget {
                               onPressed: session.isSigningIn
                                   ? null
                                   : () => ref
-                                      .read(sessionNotifierProvider.notifier)
-                                      .signInWithGoogle(),
+                                        .read(sessionNotifierProvider.notifier)
+                                        .signInWithGoogle(),
                             ),
                             const SizedBox(height: 16),
                             const Text(

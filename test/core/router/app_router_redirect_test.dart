@@ -7,13 +7,22 @@ void main() {
     const session = SessionState(
       isBootstrapped: true,
       authUser: null,
-      stakeholder: null,
+      invites: [],
+      invitesLoaded: false,
       selectedWorkspaceId: null,
-      shouldShowProjectPicker: false,
       isSigningIn: false,
       errorMessage: null,
     );
     expect(session.isAuthenticated, false);
     expect(AppRoutes.login, '/login');
+    expect(AppRoutes.home, '/home');
+    expect(
+      AppRoutes.inviteLink(
+        workspaceId: 'ws-1',
+        inviteId: 'stakeholder-1',
+        inviteToken: 'abc',
+      ),
+      contains('token=abc'),
+    );
   });
 }

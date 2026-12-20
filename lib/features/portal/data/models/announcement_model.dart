@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/announcement_item.dart';
-import 'package:intl/intl.dart';
+import 'package:dev_hub_stakeholder_portal/core/utils/portal_dates.dart';
 
 class AnnouncementModel extends AnnouncementItem {
   const AnnouncementModel({
@@ -12,14 +12,16 @@ class AnnouncementModel extends AnnouncementItem {
     required super.pinned,
   });
 
-  factory AnnouncementModel.fromFirestore(String id, Map<String, dynamic> data) {
+  factory AnnouncementModel.fromFirestore(
+    String id,
+    Map<String, dynamic> data,
+  ) {
     final createdAt = data['createdAt'];
     String label = '';
     if (createdAt is Timestamp) {
-      label = DateFormat.yMMMd().format(createdAt.toDate());
+      label = PortalDates.formatDateTime(createdAt.toDate());
     } else if (createdAt is String) {
-      final parsed = DateTime.tryParse(createdAt);
-      label = parsed != null ? DateFormat.yMMMd().format(parsed) : createdAt;
+      label = PortalDates.format(createdAt);
     }
 
     return AnnouncementModel(

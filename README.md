@@ -4,8 +4,8 @@ Read-only **Flutter Web** portal for external stakeholders to view project progr
 
 ## Features
 
-- Google sign-in (`signInWithPopup`) with `Stakeholders/{email}` verification
-- Multi-project selection on login + header project switcher
+- Google sign-in (`signInWithPopup`) and per-workspace invite accept/decline
+- Home screen listing every accepted project, with workspace image, admins, and progress
 - Progress formula aligned with `dev_hub`: `(done + 0.5 × in_review) / total`
 - Responsive layout (mobile / tablet / desktop) and system light/dark theme
 - UI states: loading, empty, error, offline, unauthorized
@@ -48,8 +48,8 @@ flutter run -d chrome --dart-define=USE_FIREBASE=false
 
 1. **Web app** — Register the portal in Firebase Console → Project settings → Your apps → Web. Copy config into `--dart-define` values (see `lib/firebase_options.dart`).
 2. **Authentication** — Enable **Google** sign-in provider.
-3. **Firestore** — Add stakeholder documents at `Stakeholders/{lowercase-email}` with `workspaceIds`, `active: true`, etc. (see `docs/firestore-stakeholders-rules.md`).
-4. **Security rules** — Deploy the proposed stakeholder read rules in `docs/firestore-stakeholders-rules.md` to the `dev_hub` Firestore rules (coordinate with the team; not applied from this repo automatically).
+3. **Firestore** — The mobile app creates `Workspaces/{workspaceId}/Stakeholders/{stakeholderId}` invites with an auto id, `status: pending`, `inviteToken`, `email`, and `workspaceName`. Email links are `/invite?workspaceId=&inviteId=&token=`. See `docs/firestore-invite-rules.md`.
+4. **Security rules and indexes** — `firestore.rules` and `firestore.indexes.json` grant invitee reads, accept/decline, and report reads after accept. Pending invites cannot read progress data. See `docs/firestore-invite-rules.md`. Deploy with `firebase deploy --only firestore,hosting` after a web build. Hosting is pinned to the `devhub-stakeholders` site.
 5. **Web Push / FCM**
    - Firebase Console → Project settings → Cloud Messaging → **Web Push certificates** → generate a key pair (VAPID).
    - Pass the public key as `--dart-define=FIREBASE_VAPID_KEY=...`.

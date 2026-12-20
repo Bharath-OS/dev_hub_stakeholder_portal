@@ -8,12 +8,13 @@ import 'package:dev_hub_stakeholder_portal/features/portal/data/models/team_mode
 import 'package:dev_hub_stakeholder_portal/features/portal/data/models/workspace_model.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/progress_calculator.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/repositories/portal_repository.dart';
+import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/project_card.dart';
 import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/workspace_summary.dart';
 import 'package:fpdart/fpdart.dart';
 
 class PortalRepositoryImpl implements PortalRepository {
   PortalRepositoryImpl(this._firestore, {ProgressCalculator? calculator})
-      : _calculator = calculator ?? const ProgressCalculator();
+    : _calculator = calculator ?? const ProgressCalculator();
 
   final FirebaseFirestore _firestore;
   final ProgressCalculator _calculator;
@@ -29,9 +30,8 @@ class PortalRepositoryImpl implements PortalRepository {
         if (!wsDoc.exists || wsDoc.data() == null) continue;
         final data = wsDoc.data()!;
         final teamsSnap = await wsDoc.reference.collection('Teams').get();
-        final avatar = data['Avatar Url'] as String? ??
-            data['avatarUrl'] as String? ??
-            '';
+        final avatar =
+            data['Avatar Url'] as String? ?? data['avatarUrl'] as String? ?? '';
         summaries.add(
           WorkspaceSummary(
             id: wsDoc.id,
@@ -49,6 +49,157 @@ class PortalRepositoryImpl implements PortalRepository {
   }
 
   @override
+  Future<Either<Failure, List<ProjectCard>>> listProjectCards(
+    List<String> workspaceIds,
+  ) async {
+    if (workspaceIds.isEmpty) return right(const []);
+
+    final results = await Future.wait(
+      workspaceIds.map((id) async {
+        try {
+          return (card: await _loadProjectCard(id), error: null as Object?);
+        } catch (e) {
+          return (card: null as ProjectCard?, error: e);
+        }
+      }),
+    );
+
+    final cards = results
+        .map((result) => result.card)
+        .whereType<ProjectCard>()
+        .toList();
+    if (cards.isEmpty) {
+      final error = results.map((result) => result.error).whereType<Object>();
+      if (error.isNotEmpty) {
+        return left(ServerFailure(error.first.toString()));
+      }
+    }
+    return right(cards);
+  }
+
+  Future<ProjectCard?> _loadProjectCard(String workspaceId) async {
+    final wsRef = _firestore.collection('Workspaces').doc(workspaceId);
+    final results = await Future.wait([
+      wsRef.get(),
+      _safeQuery(wsRef.collection('Members')),
+      _safeQuery(wsRef.collection('Teams')),
+    ]);
+    final wsDoc = results[0] as DocumentSnapshot<Map<String, dynamic>>;
+    final membersSnap = results[1] as QuerySnapshot<Map<String, dynamic>>?;
+    final teamsSnap = results[2] as QuerySnapshot<Map<String, dynamic>>?;
+    if (!wsDoc.exists || wsDoc.data() == null) return null;
+
+    final data = wsDoc.data()!;
+    final adminNames = _adminNames(data, membersSnap);
+
+    var progressPercent = 0;
+    var progressLabel = 'Progress unavailable';
+    if (teamsSnap != null) {
+      try {
+        final taskSnaps = await Future.wait(
+          teamsSnap.docs.map(
+            (team) => _safeQuery(team.reference.collection('Tasks')),
+          ),
+        );
+        final tasks = <TaskStatusInput>[];
+        var tasksLoaded = true;
+        for (final snap in taskSnaps) {
+          if (snap == null) {
+            tasksLoaded = false;
+            break;
+          }
+          for (final doc in snap.docs) {
+            final task = TaskModel.fromFirestore(
+              id: doc.id,
+              data: doc.data(),
+              teamName: '',
+            );
+            tasks.add(
+              TaskStatusInput(status: task.status, isOverdue: task.isOverdue),
+            );
+          }
+        }
+        if (tasksLoaded) {
+          final progress = _calculator.calculate(tasks);
+          progressPercent = progress.percent;
+          progressLabel = progress.label;
+        }
+      } catch (_) {
+        progressLabel = 'Progress unavailable';
+      }
+    }
+
+    return ProjectCard(
+      id: wsDoc.id,
+      name: data['Name'] as String? ?? 'Project',
+      avatarUrl:
+          data['Avatar Url'] as String? ?? data['avatarUrl'] as String? ?? '',
+      adminNames: adminNames,
+      progressPercent: progressPercent,
+      progressLabel: progressLabel,
+    );
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>?> _safeQuery(
+    CollectionReference<Map<String, dynamic>> collection,
+  ) async {
+    try {
+      return await collection.get();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<String> _adminNames(
+    Map<String, dynamic> data,
+    QuerySnapshot<Map<String, dynamic>>? membersSnap,
+  ) {
+    if (membersSnap == null) return const [];
+    final adminIds = <String>{
+      ..._stringList(data['adminUids']),
+      if ((data['Admin Id'] ?? '').toString().trim().isNotEmpty)
+        data['Admin Id'].toString(),
+    };
+
+    String displayName(Map<String, dynamic> member) {
+      final name = (member['member_name'] as String?)?.trim() ?? '';
+      final login = (member['login'] as String?)?.trim() ?? '';
+      return name.isNotEmpty ? name : login;
+    }
+
+    bool matchesAdmin(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+      final memberId = (doc.data()['id'] ?? doc.id).toString();
+      return adminIds.contains(doc.id) || adminIds.contains(memberId);
+    }
+
+    final matched =
+        membersSnap.docs
+            .where(matchesAdmin)
+            .map((doc) => displayName(doc.data()))
+            .where((name) => name.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    if (matched.isNotEmpty) return matched;
+
+    return membersSnap.docs
+        .where((doc) {
+          final role = (doc.data()['role'] as String? ?? '').toLowerCase();
+          return role == 'workspace admin' || role == 'admin';
+        })
+        .map((doc) => displayName(doc.data()))
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+  }
+
+  List<String> _stringList(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw.map((item) => item.toString()).toList();
+  }
+
+  @override
   Future<Either<Failure, PortalData>> loadPortal(String workspaceId) async {
     try {
       final wsRef = _firestore.collection('Workspaces').doc(workspaceId);
@@ -57,8 +208,10 @@ class PortalRepositoryImpl implements PortalRepository {
         return left(const NotFoundFailure('Project not found'));
       }
 
-      final workspace =
-          WorkspaceModel.fromFirestore(workspaceId, wsDoc.data()!);
+      final workspace = WorkspaceModel.fromFirestore(
+        workspaceId,
+        wsDoc.data()!,
+      );
 
       final teamsSnap = await wsRef.collection('Teams').get();
       final tasks = <TaskModel>[];
@@ -91,22 +244,23 @@ class PortalRepositoryImpl implements PortalRepository {
           memberIds.addAll(memberIdList.map((e) => e.toString()));
         }
 
-        final members = membersSnap.docs
-            .where((doc) => memberIds.isEmpty || memberIds.contains(doc.id))
-            .map(
-              (doc) => MemberModel.fromFirestore(
-                doc.id,
-                doc.data(),
-                teamLeadIds: leadIds,
-              ),
-            )
-            .toList()
-          ..sort((a, b) {
-            if (a.isTeamLead == b.isTeamLead) {
-              return a.name.compareTo(b.name);
-            }
-            return a.isTeamLead ? -1 : 1;
-          });
+        final members =
+            membersSnap.docs
+                .where((doc) => memberIds.isEmpty || memberIds.contains(doc.id))
+                .map(
+                  (doc) => MemberModel.fromFirestore(
+                    doc.id,
+                    doc.data(),
+                    teamLeadIds: leadIds,
+                  ),
+                )
+                .toList()
+              ..sort((a, b) {
+                if (a.isTeamLead == b.isTeamLead) {
+                  return a.name.compareTo(b.name);
+                }
+                return a.isTeamLead ? -1 : 1;
+              });
 
         teams.add(
           TeamModel(
@@ -120,31 +274,30 @@ class PortalRepositoryImpl implements PortalRepository {
       }
 
       final milestonesSnap = await wsRef.collection('Milestones').get();
-      final milestones = milestonesSnap.docs
-          .map((d) => MilestoneModel.fromFirestore(d.id, d.data()))
-          .toList()
-        ..sort((a, b) {
-          if (a.state != b.state) {
-            return a.state == 'open' ? -1 : 1;
-          }
-          final aDue = a.dueDate ?? '';
-          final bDue = b.dueDate ?? '';
-          return aDue.compareTo(bDue);
-        });
+      final milestones =
+          milestonesSnap.docs
+              .map((d) => MilestoneModel.fromFirestore(d.id, d.data()))
+              .toList()
+            ..sort((a, b) {
+              if (a.state != b.state) {
+                return a.state == 'open' ? -1 : 1;
+              }
+              final aDue = a.dueDate ?? '';
+              final bDue = b.dueDate ?? '';
+              return aDue.compareTo(bDue);
+            });
 
       final announcementsSnap = await wsRef.collection('Announcements').get();
-      final announcements = announcementsSnap.docs
-          .map((d) => AnnouncementModel.fromFirestore(d.id, d.data()))
-          .toList()
-        ..sort((a, b) => b.createdAtLabel.compareTo(a.createdAtLabel));
+      final announcements =
+          announcementsSnap.docs
+              .map((d) => AnnouncementModel.fromFirestore(d.id, d.data()))
+              .toList()
+            ..sort((a, b) => b.createdAtLabel.compareTo(a.createdAtLabel));
 
       final progress = _calculator.calculate(
         tasks
             .map(
-              (t) => TaskStatusInput(
-                status: t.status,
-                isOverdue: t.isOverdue,
-              ),
+              (t) => TaskStatusInput(status: t.status, isOverdue: t.isOverdue),
             )
             .toList(),
       );

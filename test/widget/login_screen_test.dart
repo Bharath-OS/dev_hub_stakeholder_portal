@@ -2,13 +2,13 @@ import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/network/connectivity_service.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_out.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/verify_stakeholder.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fakes/fake_invite_repository.dart';
 import '../fakes/fake_repositories.dart';
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
         authRepositoryProvider.overrideWithValue(auth),
         signInWithGoogleProvider.overrideWithValue(SignInWithGoogle(auth)),
         signOutProvider.overrideWithValue(SignOut(auth)),
-        verifyStakeholderProvider.overrideWithValue(VerifyStakeholder(auth)),
+        inviteRepositoryProvider.overrideWithValue(FakeInviteRepository()),
         portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
         connectivityServiceProvider.overrideWithValue(
           connectivity ?? FakeConnectivityService(),
@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(buildScope(auth: FakeAuthRepository()));
     await tester.pump();
 
-    expect(find.text('Welcome to DevHub'), findsOneWidget);
+    expect(find.text('DevHub Stakeholder Portal'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
