@@ -18,10 +18,11 @@ import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/wor
 import 'package:fpdart/fpdart.dart';
 
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({this.stakeholder, this.user});
+  FakeAuthRepository({this.stakeholder, this.user, this.signInFailure});
 
   Stakeholder? stakeholder;
   AuthUser? user;
+  Failure? signInFailure;
   final _controller = StreamController<AuthUser?>.broadcast();
 
   @override
@@ -40,6 +41,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Either<Failure, AuthUser>> signInWithGoogle() async {
+    if (signInFailure != null) {
+      return left(signInFailure!);
+    }
     final signedIn =
         user ??
         const AuthUser(

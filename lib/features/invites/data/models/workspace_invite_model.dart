@@ -33,10 +33,19 @@ class WorkspaceInviteModel extends WorkspaceInvite {
   }
 
   static String _invitedByLabel(dynamic raw) {
-    if (raw is String) return raw;
+    if (raw is String) return raw.trim();
     if (raw is Map) {
-      final name = raw['displayName'] ?? raw['name'] ?? raw['firebaseUid'];
-      return name?.toString() ?? '';
+      final candidates = [
+        raw['displayName'],
+        raw['name'],
+        raw['email'],
+        raw['firebaseUid'],
+        raw['uid'],
+      ];
+      for (final candidate in candidates) {
+        final value = candidate?.toString().trim() ?? '';
+        if (value.isNotEmpty) return value;
+      }
     }
     return '';
   }

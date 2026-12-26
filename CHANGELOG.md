@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1+1] - 2026-12-27
+
+### Fixed
+
+- Login after an invite redirect shows invite-aware copy. Workspace name and inviter stay hidden before sign-in because Firestore invite reads require auth (see `docs/qa-invite-flow-notes.md`).
+- Closing the Google popup resets the button to a retryable error instead of leaving “Signing in…”.
+- Blocked popup / COOP-like popup failures fall back to redirect sign-in.
+- Invite page shows `invitedBy` display name or email when present on the stakeholder doc.
+- Login helper and footer text use stronger on-surface contrast tokens.
+
+### Added
+
+- Public landing/explainer page at `/`.
+
 ## [0.7.0+1] - 2026-12-20
 
 ### Changed

@@ -4,8 +4,9 @@ Read-only **Flutter Web** portal for external stakeholders to view project progr
 
 ## Features
 
-- Google sign-in (`signInWithPopup`) and per-workspace invite accept/decline
-- Home screen listing every accepted project, with workspace image, admins, and progress
+- Google sign-in (popup with redirect fallback) and per-workspace invite accept/decline
+- Public landing page at `/`, invite-aware login copy, and a home screen of accepted projects
+- Home project cards show workspace image, admins, and progress
 - Progress formula aligned with `dev_hub`: `(done + 0.5 × in_review) / total`
 - Responsive layout (mobile / tablet / desktop) and system light/dark theme
 - UI states: loading, empty, error, offline, unauthorized

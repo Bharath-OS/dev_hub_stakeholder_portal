@@ -14,6 +14,7 @@ void main() {
       errorMessage: null,
     );
     expect(session.isAuthenticated, false);
+    expect(AppRoutes.root, '/');
     expect(AppRoutes.login, '/login');
     expect(AppRoutes.home, '/home');
     expect(

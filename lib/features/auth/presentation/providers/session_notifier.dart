@@ -131,19 +131,23 @@ class SessionNotifier extends Notifier<SessionState> {
 
   Future<void> signInWithGoogle() async {
     state = state.copyWith(isSigningIn: true, clearError: true);
-    final result = await _signInWithGoogle();
-    await result.fold(
-      (failure) async {
-        state = state.copyWith(
-          isSigningIn: false,
-          errorMessage: failure.message,
-        );
-      },
-      (user) async {
-        await _loadInvites(user);
-        state = state.copyWith(isSigningIn: false);
-      },
-    );
+    try {
+      final result = await _signInWithGoogle();
+      await result.fold(
+        (failure) async {
+          state = state.copyWith(
+            isSigningIn: false,
+            errorMessage: failure.message,
+          );
+        },
+        (user) async {
+          await _loadInvites(user);
+          state = state.copyWith(isSigningIn: false, clearError: true);
+        },
+      );
+    } catch (e) {
+      state = state.copyWith(isSigningIn: false, errorMessage: e.toString());
+    }
   }
 
   Future<void> _loadInvites(AuthUser user) async {

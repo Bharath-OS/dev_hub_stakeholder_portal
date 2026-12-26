@@ -1,6 +1,7 @@
 class AppRoutes {
   AppRoutes._();
 
+  static const root = '/';
   static const login = '/login';
   static const noAccess = '/no-access';
   static const loggedOut = '/logged-out';

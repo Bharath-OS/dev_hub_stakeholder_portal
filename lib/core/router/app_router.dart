@@ -1,5 +1,6 @@
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
+import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/landing_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/login_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/logged_out_screen.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/unauthorized_screen.dart';
@@ -25,20 +26,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ref.watch(routerRefreshProvider);
 
   return GoRouter(
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.root,
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionNotifierProvider);
       final path = state.matchedLocation;
-      final isPublic =
-          path == AppRoutes.login ||
-          path == AppRoutes.loggedOut ||
-          path == AppRoutes.invite;
 
       if (!session.isBootstrapped) return null;
 
       if (!session.isAuthenticated) {
-        if (path == AppRoutes.login || path == AppRoutes.loggedOut) {
+        if (path == AppRoutes.root ||
+            path == AppRoutes.login ||
+            path == AppRoutes.loggedOut) {
           return null;
         }
         final returnUrl = state.uri.toString();
@@ -53,7 +52,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.noAccess;
       }
 
-      if (path == AppRoutes.login || path == AppRoutes.noAccess) {
+      if (path == AppRoutes.root ||
+          path == AppRoutes.login ||
+          path == AppRoutes.loggedOut ||
+          path == AppRoutes.noAccess) {
         final redirect = state.uri.queryParameters['redirect'];
         if (redirect != null &&
             redirect.startsWith('/') &&
@@ -74,13 +76,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.home;
       }
 
-      if (!isPublic && path == '/') {
-        return AppRoutes.home;
-      }
-
       return null;
     },
     routes: [
+      GoRoute(
+        path: AppRoutes.root,
+        builder: (context, state) => const LandingScreen(),
+      ),
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),

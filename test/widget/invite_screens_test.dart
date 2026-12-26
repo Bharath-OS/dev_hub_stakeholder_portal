@@ -98,6 +98,7 @@ void main() {
     await pumpInvite(tester, invites: invites, auth: auth);
 
     expect(find.text("You're invited to Acme Portal"), findsOneWidget);
+    expect(find.text('Invited by admin-1'), findsOneWidget);
     expect(find.text('Accept'), findsOneWidget);
     expect(find.text('Decline'), findsOneWidget);
   });

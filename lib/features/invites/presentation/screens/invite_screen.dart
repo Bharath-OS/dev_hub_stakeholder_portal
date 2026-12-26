@@ -234,6 +234,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       );
     }
 
+    final invitedBy = invite.invitedBy.trim();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,6 +244,16 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           style: AppTextStyles.heading,
           textAlign: TextAlign.center,
         ),
+        if (invitedBy.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Invited by $invitedBy',
+            style: AppTextStyles.body.copyWith(
+              color: AppColors.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: 12),
         const Text(
           'Accept to view this project’s progress report. Decline if you do not want access.',
