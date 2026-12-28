@@ -3,8 +3,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dev_hub_stakeholder_portal/core/network/connectivity_service.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/data/datasources/firebase_auth_remote_data_source.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/data/datasources/firestore_stakeholders_remote_data_source.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/data/datasources/stakeholders_remote_data_source.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/repositories/auth_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/usecases/sign_in_with_google.dart';
@@ -57,17 +55,9 @@ final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>((ref) {
   return FirebaseAuthRemoteDataSource(ref.watch(firebaseAuthProvider));
 });
 
-final stakeholdersRemoteDataSourceProvider =
-    Provider<StakeholdersRemoteDataSource>((ref) {
-      return FirestoreStakeholdersRemoteDataSource(
-        ref.watch(firestoreProvider),
-      );
-    });
-
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepositoryImpl(
     authRemote: ref.watch(authRemoteDataSourceProvider),
-    stakeholdersRemote: ref.watch(stakeholdersRemoteDataSourceProvider),
   );
 });
 

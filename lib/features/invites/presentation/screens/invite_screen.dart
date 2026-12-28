@@ -1,4 +1,5 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
@@ -189,7 +190,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       appBar: session.isAuthenticated ? const StakeholderAppBar() : null,
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(
+            maxWidth: AppLayout.inviteCardMaxWidth,
+          ),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: _buildBody(),

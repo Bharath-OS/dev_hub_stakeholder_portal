@@ -31,7 +31,6 @@ class _DevHubStakeholderAppState extends ConsumerState<DevHubStakeholderApp> {
     return MaterialApp.router(
       title: 'DevHub Stakeholder Portal',
       theme: AppTheme.appTheme,
-      darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.light,
       routerConfig: router,
     );

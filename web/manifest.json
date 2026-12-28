@@ -6,7 +6,7 @@
     "background_color": "#2D1ACE",
     "theme_color": "#2D1ACE",
     "description": "Read-only project progress for invited DevHub stakeholders.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

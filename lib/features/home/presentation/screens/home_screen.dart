@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
@@ -147,9 +148,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final pending = session.pendingInvites;
     final padding = ResponsiveLayout.pagePadding(context);
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1100
+    final columns = width >= AppLayout.homeThreeColumnBreakpoint
         ? 3
-        : width >= 720
+        : width >= AppLayout.homeTwoColumnBreakpoint
         ? 2
         : 1;
 
@@ -171,7 +172,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1120),
+                constraints: const BoxConstraints(
+                  maxWidth: AppLayout.homeContentMaxWidth,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -205,11 +208,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const _EmptyProjects()
                     else ...[
                       if (_cardError != null) ...[
-                        Text(
-                          _cardError!,
-                          style: AppTextStyles.body.copyWith(
-                            color: AppColors.error,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _cardError!,
+                                style: AppTextStyles.body.copyWith(
+                                  color: AppColors.error,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _loadCards,
+                              child: const Text('Try again'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -323,6 +336,18 @@ class _ProjectCardTile extends StatelessWidget {
                   ),
                 ],
               ),
+              if (card.organizationName.isNotEmpty ||
+                  card.updatedAtLabel.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  [
+                    if (card.organizationName.isNotEmpty) card.organizationName,
+                    if (card.updatedAtLabel.isNotEmpty)
+                      'Updated ${card.updatedAtLabel}',
+                  ].join(' · '),
+                  style: AppTextStyles.caption,
+                ),
+              ],
               const SizedBox(height: 16),
               Text(
                 card.adminNames.length == 1
@@ -365,6 +390,15 @@ class _ProjectCardTile extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(card.progressLabel, style: AppTextStyles.caption),
+              if (card.overdueCount > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  card.overdueCount == 1
+                      ? '1 overdue'
+                      : '${card.overdueCount} overdue',
+                  style: AppTextStyles.caption.copyWith(color: AppColors.error),
+                ),
+              ],
             ],
           ),
         ),

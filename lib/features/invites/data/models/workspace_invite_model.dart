@@ -1,3 +1,4 @@
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/invite_status.dart';
 import 'package:dev_hub_stakeholder_portal/features/invites/domain/entities/workspace_invite.dart';
 
@@ -23,7 +24,9 @@ class WorkspaceInviteModel extends WorkspaceInvite {
       id: docId,
       workspaceId: workspaceId,
       workspaceName:
-          data['workspaceName'] as String? ?? workspaceName ?? 'Project',
+          data['workspaceName'] as String? ??
+          workspaceName ??
+          AppCopy.projectFallback,
       email: (data['email'] as String? ?? '').trim().toLowerCase(),
       inviteToken: data['inviteToken'] as String? ?? '',
       status: parseInviteStatus(data['status'] as String?),

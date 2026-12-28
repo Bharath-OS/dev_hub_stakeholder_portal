@@ -1,3 +1,5 @@
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/firestore_fields.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/workspace_overview.dart';
 
 class WorkspaceModel extends WorkspaceOverview {
@@ -11,17 +13,22 @@ class WorkspaceModel extends WorkspaceOverview {
   });
 
   factory WorkspaceModel.fromFirestore(String id, Map<String, dynamic> data) {
-    final avatar = data['Avatar Url'] as String? ??
-        data['avatarUrl'] as String? ??
+    final avatar =
+        data[FirestoreFields.workspaceAvatarUrl] as String? ??
+        data[FirestoreFields.workspaceAvatarUrlLegacy] as String? ??
         '';
     return WorkspaceModel(
-      id: data['Id'] as String? ?? id,
-      name: data['Name'] as String? ?? 'Unnamed project',
-      description: data['Description'] as String? ?? '',
+      id: data[FirestoreFields.workspaceId] as String? ?? id,
+      name:
+          data[FirestoreFields.workspaceName] as String? ??
+          AppCopy.unnamedProject,
+      description: data[FirestoreFields.workspaceDescription] as String? ?? '',
       avatarUrl: avatar,
-      organizationName: data['Organization Name'] as String? ?? '',
+      organizationName:
+          data[FirestoreFields.workspaceOrganizationName] as String? ?? '',
       updatedAt:
-          data['Updated At'] as String? ?? data['updatedAt'] as String?,
+          data[FirestoreFields.workspaceUpdatedAt] as String? ??
+          data[FirestoreFields.workspaceUpdatedAtLegacy] as String?,
     );
   }
 }

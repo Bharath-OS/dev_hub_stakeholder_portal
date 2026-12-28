@@ -1,3 +1,4 @@
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
 
@@ -66,7 +67,7 @@ class TaskModel extends FeatureTask {
 
   static String _priority(dynamic raw) {
     final value = raw?.toString().trim() ?? '';
-    return value.isEmpty ? 'medium' : value;
+    return value.isEmpty ? AppCopy.defaultPriority : value;
   }
 
   static bool _isOverdue(String? dueDate, TaskWorkflowStatus status) {

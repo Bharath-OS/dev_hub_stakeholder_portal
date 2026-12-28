@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/firestore_fields.dart';
 import 'package:dev_hub_stakeholder_portal/core/error/failures.dart';
+import 'package:dev_hub_stakeholder_portal/core/utils/portal_dates.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/announcement_sort.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/team_membership.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/data/models/announcement_model.dart';
@@ -33,12 +36,18 @@ class PortalRepositoryImpl implements PortalRepository {
         final data = wsDoc.data()!;
         final teamsSnap = await wsDoc.reference.collection('Teams').get();
         final avatar =
-            data['Avatar Url'] as String? ?? data['avatarUrl'] as String? ?? '';
+            data[FirestoreFields.workspaceAvatarUrl] as String? ??
+            data[FirestoreFields.workspaceAvatarUrlLegacy] as String? ??
+            '';
         summaries.add(
           WorkspaceSummary(
             id: wsDoc.id,
-            name: data['Name'] as String? ?? 'Project',
-            organizationName: data['Organization Name'] as String? ?? '',
+            name:
+                data[FirestoreFields.workspaceName] as String? ??
+                AppCopy.projectFallback,
+            organizationName:
+                data[FirestoreFields.workspaceOrganizationName] as String? ??
+                '',
             avatarUrl: avatar,
             teamCount: teamsSnap.docs.length,
           ),
@@ -96,6 +105,7 @@ class PortalRepositoryImpl implements PortalRepository {
 
     var progressPercent = 0;
     var progressLabel = 'Progress unavailable';
+    var overdueCount = 0;
     if (teamsSnap != null) {
       try {
         final taskSnaps = await Future.wait(
@@ -125,20 +135,32 @@ class PortalRepositoryImpl implements PortalRepository {
           final progress = _calculator.calculate(tasks);
           progressPercent = progress.percent;
           progressLabel = progress.label;
+          overdueCount = progress.overdueCount;
         }
       } catch (_) {
         progressLabel = 'Progress unavailable';
       }
     }
 
+    final updatedAt =
+        data[FirestoreFields.workspaceUpdatedAt] as String? ??
+        data[FirestoreFields.workspaceUpdatedAtLegacy] as String?;
     return ProjectCard(
       id: wsDoc.id,
-      name: data['Name'] as String? ?? 'Project',
+      name:
+          data[FirestoreFields.workspaceName] as String? ??
+          AppCopy.projectFallback,
       avatarUrl:
-          data['Avatar Url'] as String? ?? data['avatarUrl'] as String? ?? '',
+          data[FirestoreFields.workspaceAvatarUrl] as String? ??
+          data[FirestoreFields.workspaceAvatarUrlLegacy] as String? ??
+          '',
       adminNames: adminNames,
       progressPercent: progressPercent,
       progressLabel: progressLabel,
+      organizationName:
+          data[FirestoreFields.workspaceOrganizationName] as String? ?? '',
+      updatedAtLabel: PortalDates.format(updatedAt),
+      overdueCount: overdueCount,
     );
   }
 
@@ -158,19 +180,22 @@ class PortalRepositoryImpl implements PortalRepository {
   ) {
     if (membersSnap == null) return const [];
     final adminIds = <String>{
-      ..._stringList(data['adminUids']),
-      if ((data['Admin Id'] ?? '').toString().trim().isNotEmpty)
-        data['Admin Id'].toString(),
+      ..._stringList(data[FirestoreFields.adminUids]),
+      if ((data[FirestoreFields.adminId] ?? '').toString().trim().isNotEmpty)
+        data[FirestoreFields.adminId].toString(),
     };
 
     String displayName(Map<String, dynamic> member) {
-      final name = (member['member_name'] as String?)?.trim() ?? '';
-      final login = (member['login'] as String?)?.trim() ?? '';
+      final name =
+          (member[FirestoreFields.memberName] as String?)?.trim() ?? '';
+      final login =
+          (member[FirestoreFields.memberLogin] as String?)?.trim() ?? '';
       return name.isNotEmpty ? name : login;
     }
 
     bool matchesAdmin(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-      final memberId = (doc.data()['id'] ?? doc.id).toString();
+      final memberId = (doc.data()[FirestoreFields.memberId] ?? doc.id)
+          .toString();
       return adminIds.contains(doc.id) || adminIds.contains(memberId);
     }
 
@@ -186,7 +211,8 @@ class PortalRepositoryImpl implements PortalRepository {
 
     return membersSnap.docs
         .where((doc) {
-          final role = (doc.data()['role'] as String? ?? '').toLowerCase();
+          final role = (doc.data()[FirestoreFields.memberRole] as String? ?? '')
+              .toLowerCase();
           return role == 'workspace admin' || role == 'admin';
         })
         .map((doc) => displayName(doc.data()))
@@ -217,13 +243,19 @@ class PortalRepositoryImpl implements PortalRepository {
 
       final teamsSnap = await wsRef.collection('Teams').get();
       final membersSnap = await wsRef.collection('Members').get();
+      final taskSnaps = await Future.wait(
+        teamsSnap.docs.map(
+          (teamDoc) => teamDoc.reference.collection('Tasks').get(),
+        ),
+      );
       final tasks = <TaskModel>[];
       final teams = <TeamModel>[];
 
-      for (final teamDoc in teamsSnap.docs) {
+      for (var index = 0; index < teamsSnap.docs.length; index++) {
+        final teamDoc = teamsSnap.docs[index];
         final teamData = teamDoc.data();
         final team = TeamModel.fromFirestore(teamDoc.id, teamData);
-        final taskSnap = await teamDoc.reference.collection('Tasks').get();
+        final taskSnap = taskSnaps[index];
         for (final taskDoc in taskSnap.docs) {
           tasks.add(
             TaskModel.fromFirestore(
@@ -235,13 +267,17 @@ class PortalRepositoryImpl implements PortalRepository {
         }
 
         final leadIds = <String>{};
-        final leadRaw = teamData['team lead ids'] ?? teamData['team leads'];
+        final leadRaw =
+            teamData[FirestoreFields.teamLeadIds] ??
+            teamData[FirestoreFields.teamLeadIdsLegacy];
         if (leadRaw is List) {
           leadIds.addAll(leadRaw.map((e) => e.toString()));
         }
 
         final memberIds = <String>{};
-        final memberIdList = teamData['member ids'] ?? teamData['members'];
+        final memberIdList =
+            teamData[FirestoreFields.teamMemberIds] ??
+            teamData[FirestoreFields.teamMemberIdsLegacy];
         if (memberIdList is List) {
           memberIds.addAll(memberIdList.map((e) => e.toString()));
         }

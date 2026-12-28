@@ -3,8 +3,11 @@ import 'package:intl/intl.dart';
 class PortalDates {
   PortalDates._();
 
-  static final DateFormat _date = DateFormat('d MMM yyyy');
-  static final DateFormat _dateTime = DateFormat('d MMM yyyy, h:mm a');
+  static const String datePattern = 'd MMM yyyy';
+  static const String dateTimePattern = 'd MMM yyyy, h:mm a';
+
+  static final DateFormat _date = DateFormat(datePattern);
+  static final DateFormat _dateTime = DateFormat(dateTimePattern);
 
   /// Formats Firestore timestamps and ISO strings for display.
   /// Date-only values stay as a calendar date. Values with a time include it.

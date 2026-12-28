@@ -24,19 +24,27 @@ class ProgressResult extends Equatable {
 
   @override
   List<Object?> get props => [
-        percent,
-        label,
-        doneCount,
-        inReviewCount,
-        inProgressCount,
-        todoCount,
-        total,
-        overdueCount,
-      ];
+    percent,
+    label,
+    doneCount,
+    inReviewCount,
+    inProgressCount,
+    todoCount,
+    total,
+    overdueCount,
+  ];
 }
 
 class ProgressCalculator {
   const ProgressCalculator();
+
+  /// In-review tasks count as this fraction of a completed task.
+  static const double inReviewCredit = 0.5;
+
+  static String get inReviewCreditLabel {
+    final percent = (inReviewCredit * 100).round();
+    return 'Includes $percent% credit for in-review';
+  }
 
   ProgressResult calculate(List<TaskStatusInput> tasks) {
     final total = tasks.length;
@@ -75,7 +83,7 @@ class ProgressCalculator {
       }
     }
 
-    final ratio = ((done + 0.5 * review) / total).clamp(0.0, 1.0);
+    final ratio = ((done + inReviewCredit * review) / total).clamp(0.0, 1.0);
     final percent = (ratio * 100).round();
 
     return ProgressResult(
@@ -92,10 +100,7 @@ class ProgressCalculator {
 }
 
 class TaskStatusInput extends Equatable {
-  const TaskStatusInput({
-    required this.status,
-    this.isOverdue = false,
-  });
+  const TaskStatusInput({required this.status, this.isOverdue = false});
 
   final TaskWorkflowStatus status;
   final bool isOverdue;

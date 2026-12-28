@@ -8,6 +8,9 @@ class ProjectCard extends Equatable {
     required this.adminNames,
     required this.progressPercent,
     required this.progressLabel,
+    this.organizationName = '',
+    this.updatedAtLabel = '',
+    this.overdueCount = 0,
   });
 
   final String id;
@@ -16,6 +19,9 @@ class ProjectCard extends Equatable {
   final List<String> adminNames;
   final int progressPercent;
   final String progressLabel;
+  final String organizationName;
+  final String updatedAtLabel;
+  final int overdueCount;
 
   String get adminLabel {
     if (adminNames.isEmpty) return 'Admin not listed';
@@ -32,5 +38,8 @@ class ProjectCard extends Equatable {
     adminNames,
     progressPercent,
     progressLabel,
+    organizationName,
+    updatedAtLabel,
+    overdueCount,
   ];
 }

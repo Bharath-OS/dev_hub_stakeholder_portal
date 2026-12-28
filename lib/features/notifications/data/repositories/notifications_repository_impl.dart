@@ -10,8 +10,9 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     this._messaging,
     this._firestore,
     String? vapidKey,
-  }) : _vapidKey = vapidKey ??
-            const String.fromEnvironment('FIREBASE_VAPID_KEY', defaultValue: '');
+  }) : _vapidKey =
+           vapidKey ??
+           const String.fromEnvironment('FIREBASE_VAPID_KEY', defaultValue: '');
 
   final FirebaseMessaging? _messaging;
   final FirebaseFirestore? _firestore;
@@ -53,7 +54,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       if (_vapidKey.isEmpty) {
         return left(
           const ValidationFailure(
-            'VAPID key is missing. Set FIREBASE_VAPID_KEY via --dart-define.',
+            'Project updates are unavailable in this browser right now.',
           ),
         );
       }
@@ -101,16 +102,13 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
         .get();
 
     for (final doc in invites.docs) {
-      await doc.reference.set(
-        {
-          'fcmTokens': enabled
-              ? FieldValue.arrayUnion([token])
-              : FieldValue.arrayRemove([token]),
-          'notificationsEnabled': enabled,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await doc.reference.set({
+        'fcmTokens': enabled
+            ? FieldValue.arrayUnion([token])
+            : FieldValue.arrayRemove([token]),
+        'notificationsEnabled': enabled,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
   }
 
@@ -139,8 +137,9 @@ class NoopNotificationsRepository implements NotificationsRepository {
   Future<Either<Failure, bool>> isEnabled() async => right(false);
 
   @override
-  Future<Either<Failure, bool>> requestPermissionAndRegister(String email) async =>
-      right(false);
+  Future<Either<Failure, bool>> requestPermissionAndRegister(
+    String email,
+  ) async => right(false);
 
   @override
   Future<Either<Failure, void>> setEnabled(String email, bool enabled) async =>

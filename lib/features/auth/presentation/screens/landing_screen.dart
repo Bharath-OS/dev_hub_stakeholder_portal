@@ -1,4 +1,5 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/core/widgets/devhub_logo.dart';
@@ -11,7 +12,8 @@ class LandingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final isMobile =
+        MediaQuery.sizeOf(context).width < AppLayout.mobileBreakpoint;
 
     return Scaffold(
       backgroundColor: AppColors.background,

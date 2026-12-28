@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/announcement_item.dart';
 import 'package:dev_hub_stakeholder_portal/core/utils/portal_dates.dart';
 
@@ -26,7 +27,9 @@ class AnnouncementModel extends AnnouncementItem {
       id: id,
       title: data['title'] as String? ?? '',
       body: data['body'] as String? ?? '',
-      createdByName: data['createdByName'] as String? ?? 'Team',
+      createdByName:
+          data['createdByName'] as String? ??
+          AppCopy.announcementAuthorFallback,
       createdAtLabel: label,
       createdAt: createdAt,
       pinned: data['pinned'] as bool? ?? false,

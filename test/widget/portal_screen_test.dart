@@ -72,5 +72,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Acme Portal'), findsWidgets);
     expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Features (1)'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
+    expect(find.text('Includes 50% credit for in-review'), findsOneWidget);
   });
 }

@@ -1,3 +1,5 @@
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/firestore_fields.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/team_member.dart';
 
 class TeamModel extends ProjectTeam {
@@ -10,11 +12,15 @@ class TeamModel extends ProjectTeam {
   });
 
   factory TeamModel.fromFirestore(String id, Map<String, dynamic> data) {
-    final avatar = data['avatar url'] as String? ?? '';
-    final membersCount = (data['members count'] as num?)?.toInt() ??
-        (data['members_count'] as num?)?.toInt() ??
+    final avatar = data[FirestoreFields.teamAvatarUrl] as String? ?? '';
+    final membersCount =
+        (data[FirestoreFields.teamMembersCount] as num?)?.toInt() ??
+        (data[FirestoreFields.teamMembersCountLegacy] as num?)?.toInt() ??
         0;
-  final name = data['name'] as String? ?? data['team name'] as String? ?? 'Team';
+    final name =
+        data[FirestoreFields.teamName] as String? ??
+        data[FirestoreFields.teamNameLegacy] as String? ??
+        AppCopy.teamFallback;
     return TeamModel(
       id: id,
       name: name,

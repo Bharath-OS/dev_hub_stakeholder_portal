@@ -1,4 +1,5 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
@@ -16,7 +17,7 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final VoidCallback? onLogoTap;
 
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => const Size.fromHeight(AppLayout.appBarHeight);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +77,26 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 offset: const Offset(0, 8),
                 onSelected: (value) async {
                   if (value != 'logout') return;
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Log out?'),
+                      content: const Text(
+                        'You will need to sign in again to view your projects.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Log out'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !context.mounted) return;
                   await ref.read(sessionNotifierProvider.notifier).signOut();
                   if (context.mounted) context.go(AppRoutes.loggedOut);
                 },
@@ -150,14 +171,11 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
                           value,
                         );
                         if (!context.mounted) return;
-                        result.fold(
-                          (failure) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(failure.message)),
-                            );
-                          },
-                          (_) => setState(() => enabled = value),
-                        );
+                        result.fold((failure) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(failure.message)),
+                          );
+                        }, (_) => setState(() => enabled = value));
                       },
                     ),
                 ],

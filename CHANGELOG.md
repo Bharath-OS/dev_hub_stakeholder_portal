@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0+1] - 2026-12-28
+
+### Added
+
+- Project cards show organization, last updated date, and overdue count.
+- Project reports can be refreshed, list every feature status, and expand long announcements.
+- Phone team sections use a simple member list.
+
+### Changed
+
+- Layout widths, breakpoints, fallback labels, and spaced Firestore field names live in shared constants.
+- The report progress note uses the same in-review credit as the progress calculation.
+- Unused project picker, portal top bar, and legacy top-level stakeholder access code were removed.
+- The portal stays on the light theme. The unused dark theme was removed because screens use the light color tokens.
+- Log out asks for confirmation. A missing push key shows that updates are unavailable.
+- Installed web apps can use any orientation.
+
 ## [0.7.2+1] - 2026-12-28
 
 ### Fixed

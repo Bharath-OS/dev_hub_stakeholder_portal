@@ -8,7 +8,7 @@ Read-only **Flutter Web** portal for external stakeholders to view project progr
 - Public landing page at `/`, invite-aware login copy, and a home screen of accepted projects
 - Home project cards show workspace image, admins, and progress
 - Progress formula aligned with `dev_hub`: `(done + 0.5 × in_review) / total`
-- Responsive layout (mobile / tablet / desktop) and system light/dark theme
+- Responsive layout (mobile / tablet / desktop) and a light theme
 - UI states: loading, empty, error, offline, unauthorized
 - Web push (FCM) token registration on `Stakeholders.fcmTokens` (optional)
 
@@ -39,11 +39,7 @@ flutter analyze
 flutter build web --dart-define=USE_FIREBASE=false
 ```
 
-Or disable Firebase at runtime:
-
-```bash
-flutter run -d chrome --dart-define=USE_FIREBASE=false
-```
+`USE_FIREBASE=false` is for `flutter build web` and tests. A browser run with that flag shows that Firebase is turned off, because sign-in and project data need Firebase.
 
 ## Firebase setup
 

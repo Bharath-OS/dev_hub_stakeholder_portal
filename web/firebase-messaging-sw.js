@@ -1,6 +1,8 @@
 /* eslint-disable no-undef */
 // Firebase Cloud Messaging service worker template.
-// Replace the firebaseConfig placeholders with your Firebase Web app config.
+// Replace the firebaseConfig placeholders with your Firebase Web app config
+// before deploying Hosting. Placeholder values cannot receive push messages.
+// This file is JavaScript, so Dart analysis does not check it.
 
 importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js');

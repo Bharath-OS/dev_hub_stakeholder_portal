@@ -17,46 +17,64 @@ Future<void> main() async {
     defaultValue: true,
   );
 
-  if (useFirebase) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Firebase init failed: $e');
-      }
-      runApp(const _StartupErrorApp());
-      return;
+  if (!useFirebase) {
+    runApp(
+      const _StartupErrorApp(
+        message:
+            'Firebase is turned off for this run. Restart with Firebase config to use the portal.',
+      ),
+    );
+    return;
+  }
+
+  if (DefaultFirebaseOptions.apiKey.startsWith('YOUR_FIREBASE')) {
+    runApp(
+      const _StartupErrorApp(
+        message:
+            'Firebase is not configured. Pass the Firebase --dart-define values and reload.',
+      ),
+    );
+    return;
+  }
+
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('Firebase init failed: $e');
     }
+    runApp(const _StartupErrorApp());
+    return;
   }
 
   final prefs = await SharedPreferences.getInstance();
 
   runApp(
     ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-      ],
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: const DevHubStakeholderApp(),
     ),
   );
 }
 
 class _StartupErrorApp extends StatelessWidget {
-  const _StartupErrorApp();
+  const _StartupErrorApp({
+    this.message =
+        'DevHub could not start. Refresh the page, or try again later.',
+  });
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       home: Scaffold(
         body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'DevHub could not start. Refresh the page, or try again later.',
-              textAlign: TextAlign.center,
-            ),
+            padding: const EdgeInsets.all(24),
+            child: Text(message, textAlign: TextAlign.center),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
@@ -43,7 +45,11 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton({super.key, required this.label, required this.onPressed});
+  const SecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
 
   final String label;
   final VoidCallback? onPressed;
@@ -85,8 +91,9 @@ class OfflineBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.onWarningContainer),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.onWarningContainer,
+                ),
               ),
             ),
           ],
@@ -120,7 +127,9 @@ class StateView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(
+          maxWidth: AppLayout.inviteCardMaxWidth,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -136,9 +145,17 @@ class StateView extends StatelessWidget {
                 child: Icon(icon, color: iconColor, size: 32),
               ),
               const SizedBox(height: 16),
-              Text(title, style: AppTextStyles.heading, textAlign: TextAlign.center),
+              Text(
+                title,
+                style: AppTextStyles.heading,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 8),
-              Text(message, style: AppTextStyles.body, textAlign: TextAlign.center),
+              Text(
+                message,
+                style: AppTextStyles.body,
+                textAlign: TextAlign.center,
+              ),
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 24),
                 PrimaryButton(label: actionLabel!, onPressed: onAction),
@@ -201,7 +218,9 @@ class SectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: AppTextStyles.title.copyWith(color: AppColors.onSurface),
+                  style: AppTextStyles.title.copyWith(
+                    color: AppColors.onSurface,
+                  ),
                 ),
               ),
               ?trailing,
@@ -257,8 +276,8 @@ class PriorityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final raw = (priority ?? 'medium').trim();
-    final value = raw.isEmpty ? 'medium' : raw.toLowerCase();
+    final raw = (priority ?? AppCopy.defaultPriority).trim();
+    final value = raw.isEmpty ? AppCopy.defaultPriority : raw.toLowerCase();
     final colors = switch (value) {
       'critical' => (AppColors.errorContainer, AppColors.onErrorContainer),
       'high' => (AppColors.tertiaryFixed, AppColors.onTertiaryFixed),
@@ -289,19 +308,21 @@ class PrBadge extends StatelessWidget {
     final label = linkedPr.merged
         ? 'Merged'
         : linkedPr.state == 'open'
-            ? 'Open'
-            : 'Closed';
+        ? 'Open'
+        : 'Closed';
     final colors = linkedPr.merged
         ? (AppColors.successContainer, AppColors.onSuccessContainer)
         : linkedPr.state == 'open'
-            ? (AppColors.infoContainer, AppColors.onInfoContainer)
-            : (AppColors.secondaryContainer, AppColors.onSecondaryContainer);
+        ? (AppColors.infoContainer, AppColors.onInfoContainer)
+        : (AppColors.secondaryContainer, AppColors.onSecondaryContainer);
 
     return InkWell(
       onTap: linkedPr.htmlUrl.isEmpty
           ? null
-          : () => launchUrl(Uri.parse(linkedPr.htmlUrl),
-              mode: LaunchMode.externalApplication),
+          : () => launchUrl(
+              Uri.parse(linkedPr.htmlUrl),
+              mode: LaunchMode.externalApplication,
+            ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -380,15 +401,16 @@ class ResponsiveLayout extends StatelessWidget {
   final Widget child;
 
   static bool isMobile(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 600;
+      MediaQuery.sizeOf(context).width < AppLayout.mobileBreakpoint;
 
   static bool isTablet(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    return width >= 600 && width < 1024;
+    return width >= AppLayout.mobileBreakpoint &&
+        width < AppLayout.desktopBreakpoint;
   }
 
   static bool isDesktop(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= 1024;
+      MediaQuery.sizeOf(context).width >= AppLayout.desktopBreakpoint;
 
   static double pagePadding(BuildContext context) {
     if (isDesktop(context)) return 32;

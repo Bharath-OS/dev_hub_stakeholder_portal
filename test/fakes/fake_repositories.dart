@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:dev_hub_stakeholder_portal/core/error/failures.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/data/models/stakeholder_model.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/entities/auth_user.dart';
-import 'package:dev_hub_stakeholder_portal/features/auth/domain/entities/stakeholder.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/domain/repositories/auth_repository.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/announcement_item.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
@@ -18,9 +16,8 @@ import 'package:dev_hub_stakeholder_portal/features/projects/domain/entities/wor
 import 'package:fpdart/fpdart.dart';
 
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({this.stakeholder, this.user, this.signInFailure});
+  FakeAuthRepository({this.user, this.signInFailure});
 
-  Stakeholder? stakeholder;
   AuthUser? user;
   Failure? signInFailure;
   final _controller = StreamController<AuthUser?>.broadcast();
@@ -63,16 +60,6 @@ class FakeAuthRepository implements AuthRepository {
     user = null;
     _controller.add(null);
     return right(null);
-  }
-
-  @override
-  Future<Either<Failure, Stakeholder>> verifyAndSyncStakeholder(
-    AuthUser user,
-  ) async {
-    if (stakeholder == null) {
-      return left(const UnauthorizedFailure('not registered'));
-    }
-    return right(stakeholder!);
   }
 }
 
@@ -198,16 +185,5 @@ PortalData samplePortalData() {
         pinned: true,
       ),
     ],
-  );
-}
-
-Stakeholder sampleStakeholder({List<String> workspaceIds = const ['ws-1']}) {
-  return StakeholderModel(
-    email: 'client@example.com',
-    displayName: 'Client',
-    photoUrl: '',
-    workspaceIds: workspaceIds,
-    active: true,
-    notificationsEnabled: true,
   );
 }

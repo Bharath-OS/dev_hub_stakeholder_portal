@@ -1,4 +1,5 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/invite_redirect.dart';
@@ -26,7 +27,8 @@ class LoginScreen extends ConsumerWidget {
     final online =
         ref.watch(onlineStatusProvider).value ??
         ref.read(connectivityServiceProvider).isOnline;
-    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final isMobile =
+        MediaQuery.sizeOf(context).width < AppLayout.mobileBreakpoint;
     final redirect = _redirectOf(context);
     final isInviteReturn = InviteRedirect.isInvitePath(redirect);
     final helperStyle = AppTextStyles.body.copyWith(
@@ -57,7 +59,9 @@ class LoginScreen extends ConsumerWidget {
                   child: SingleChildScrollView(
                     padding: EdgeInsets.all(isMobile ? 16 : 24),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
+                      constraints: const BoxConstraints(
+                        maxWidth: AppLayout.loginCardMaxWidth,
+                      ),
                       child: Card(
                         margin: EdgeInsets.zero,
                         color: AppColors.surfaceContainerLowest,
