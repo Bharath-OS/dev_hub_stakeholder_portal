@@ -1,4 +1,4 @@
-enum InviteStatus { pending, accepted, rejected }
+enum InviteStatus { pending, accepted, rejected, unknown }
 
 InviteStatus parseInviteStatus(String? raw) {
   switch (raw) {
@@ -9,7 +9,7 @@ InviteStatus parseInviteStatus(String? raw) {
     case 'pending':
       return InviteStatus.pending;
     default:
-      return InviteStatus.rejected;
+      return InviteStatus.unknown;
   }
 }
 
@@ -21,5 +21,7 @@ String inviteStatusValue(InviteStatus status) {
       return 'accepted';
     case InviteStatus.rejected:
       return 'rejected';
+    case InviteStatus.unknown:
+      return 'unknown';
   }
 }

@@ -16,8 +16,12 @@ class _DevHubStakeholderAppState extends ConsumerState<DevHubStakeholderApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(sessionNotifierProvider.notifier).bootstrap();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(sessionNotifierProvider.notifier).bootstrap();
+      } catch (error) {
+        debugPrint('Session bootstrap failed: $error');
+      }
     });
   }
 
@@ -28,7 +32,7 @@ class _DevHubStakeholderAppState extends ConsumerState<DevHubStakeholderApp> {
       title: 'DevHub Stakeholder Portal',
       theme: AppTheme.appTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.light,
       routerConfig: router,
     );
   }

@@ -64,15 +64,21 @@ class PortalNotifier extends Notifier<PortalViewState> {
   }
 
   Future<void> loadPortal(String workspaceId) async {
-    state = state.copyWith(status: PortalStatus.loading, clearFailure: true);
+    final sameWorkspace = state.data?.workspace.id == workspaceId;
+    state = state.copyWith(
+      status: PortalStatus.loading,
+      clearFailure: true,
+      clearData: !sameWorkspace,
+    );
 
     final repository = ref.read(portalRepositoryProvider);
     final result = await repository.loadPortal(workspaceId);
     result.fold(
       (failure) {
+        final keepData = state.data?.workspace.id == workspaceId;
         state = state.copyWith(
           status: PortalStatus.error,
-          clearData: true,
+          clearData: !keepData,
           failureMessage: _mapFailure(failure),
         );
       },

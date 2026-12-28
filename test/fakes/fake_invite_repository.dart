@@ -55,4 +55,11 @@ class FakeInviteRepository implements InviteRepository {
     invites[index] = updated;
     return right(updated);
   }
+
+  @override
+  Future<Either<Failure, WorkspaceInvite>> ensureReportAccess(
+    WorkspaceInvite invite,
+  ) async {
+    return right(invite);
+  }
 }

@@ -55,13 +55,18 @@ class TaskModel extends FeatureTask {
       title: data['title'] as String? ?? 'Untitled',
       teamName: teamName,
       status: status,
-      priority: data['priority'] as String? ?? 'medium',
+      priority: _priority(data['priority']),
       assigneeLogins: assignees,
       updatedAt: updatedAt,
       dueDate: dueDate,
       isOverdue: _isOverdue(dueDate, status),
       linkedPr: linkedPr,
     );
+  }
+
+  static String _priority(dynamic raw) {
+    final value = raw?.toString().trim() ?? '';
+    return value.isEmpty ? 'medium' : value;
   }
 
   static bool _isOverdue(String? dueDate, TaskWorkflowStatus status) {

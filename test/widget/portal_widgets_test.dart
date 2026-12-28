@@ -45,6 +45,18 @@ void main() {
     expect(tapped, true);
   });
 
+  testWidgets('PriorityChip renders an empty priority without crashing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: PriorityChip(priority: '  ')),
+      ),
+    );
+
+    expect(find.text('Medium'), findsOneWidget);
+  });
+
   testWidgets('responsive layout fits at 360 width', (tester) async {
     await tester.pumpWidget(
       const MediaQuery(

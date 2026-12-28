@@ -8,6 +8,7 @@ class AnnouncementItem extends Equatable {
     required this.createdByName,
     required this.createdAtLabel,
     required this.pinned,
+    this.createdAt,
   });
 
   final String id;
@@ -15,9 +16,10 @@ class AnnouncementItem extends Equatable {
   final String body;
   final String createdByName;
   final String createdAtLabel;
+  final DateTime? createdAt;
   final bool pinned;
 
   @override
   List<Object?> get props =>
-      [id, title, body, createdByName, createdAtLabel, pinned];
+      [id, title, body, createdByName, createdAtLabel, createdAt, pinned];
 }

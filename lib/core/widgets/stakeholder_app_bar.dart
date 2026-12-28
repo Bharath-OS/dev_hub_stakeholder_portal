@@ -145,8 +145,19 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       title: const Text('Project updates'),
                       value: enabled,
                       onChanged: (value) async {
-                        await notifications.setEnabled(email, value);
-                        setState(() => enabled = value);
+                        final result = await notifications.setEnabled(
+                          email,
+                          value,
+                        );
+                        if (!context.mounted) return;
+                        result.fold(
+                          (failure) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(failure.message)),
+                            );
+                          },
+                          (_) => setState(() => enabled = value),
+                        );
                       },
                     ),
                 ],

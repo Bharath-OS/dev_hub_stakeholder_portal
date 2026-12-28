@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2+1] - 2026-12-28
+
+### Fixed
+
+- Accepting an invitation no longer leaves the invite page stuck on a loading skeleton if navigation does not complete.
+- One failed StakeholderAccess write no longer hides the rest of the invitation list.
+- Invite pages reload when the link query changes, and unknown invite statuses are shown as unavailable instead of declined.
+- Project reports wait for the signed-in invitation list, show a loading state on first paint, and keep the last report if a refresh fails.
+- Empty task priorities no longer crash the report, open milestones are labeled Open, and team lists do not include every member when a team has no member ids.
+- Announcements sort by pinned state and timestamp. Notification toggles reflect registration failures. Offline banners follow connectivity changes.
+- Home accept and decline ignore repeat taps, decline asks for confirmation, and a failed card refresh keeps already loaded projects.
+- Progress access now requires the signed-in account to match `linkedAuthUid`, which is what Firestore rules already enforce.
+
 ## [0.7.1+1] - 2026-12-27
 
 ### Fixed

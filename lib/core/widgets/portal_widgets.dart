@@ -257,7 +257,8 @@ class PriorityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = (priority ?? 'medium').toLowerCase();
+    final raw = (priority ?? 'medium').trim();
+    final value = raw.isEmpty ? 'medium' : raw.toLowerCase();
     final colors = switch (value) {
       'critical' => (AppColors.errorContainer, AppColors.onErrorContainer),
       'high' => (AppColors.tertiaryFixed, AppColors.onTertiaryFixed),

@@ -27,7 +27,7 @@ class AcceptInvite {
 
     return resolved.fold((failure) async => left(failure), (invite) async {
       if (invite.status == InviteStatus.accepted) {
-        return right(invite);
+        return _repository.ensureReportAccess(invite);
       }
       if (invite.status != InviteStatus.pending) {
         return left(

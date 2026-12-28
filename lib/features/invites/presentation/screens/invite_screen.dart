@@ -33,6 +33,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   bool _declined = false;
   String? _error;
   WorkspaceInvite? _invite;
+  int _loadId = 0;
 
   @override
   void initState() {
@@ -40,7 +41,22 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  @override
+  void didUpdateWidget(covariant InviteScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspaceId != widget.workspaceId ||
+        oldWidget.inviteId != widget.inviteId ||
+        oldWidget.inviteToken != widget.inviteToken) {
+      _invite = null;
+      _error = null;
+      _declined = false;
+      _loading = true;
+      _load();
+    }
+  }
+
   Future<void> _load() async {
+    final loadId = ++_loadId;
     final session = ref.read(sessionNotifierProvider);
     if (!session.isBootstrapped) {
       return;
@@ -61,7 +77,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       inviteToken: widget.inviteToken,
     );
 
-    if (!mounted) return;
+    if (!mounted || loadId != _loadId) return;
     result.fold(
       (failure) => setState(() {
         _loading = false;
@@ -75,6 +91,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   }
 
   Future<void> _accept() async {
+    if (_acting) return;
     final user = ref.read(sessionNotifierProvider).authUser;
     if (user == null) return;
     setState(() => _acting = true);
@@ -94,16 +111,38 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       },
       (invite) async {
         await ref.read(sessionNotifierProvider.notifier).refreshInvites();
+        if (!mounted) return;
         ref
             .read(sessionNotifierProvider.notifier)
             .selectWorkspace(invite.workspaceId);
-        if (!mounted) return;
+        setState(() => _acting = false);
         context.go(AppRoutes.portalWorkspace(invite.workspaceId));
       },
     );
   }
 
   Future<void> _decline() async {
+    if (_acting) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Decline this invitation?'),
+        content: const Text(
+          'You will not be able to open this project unless the admin sends a new invite.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Decline'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     final user = ref.read(sessionNotifierProvider).authUser;
     if (user == null) return;
     setState(() => _acting = true);
@@ -218,6 +257,17 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
             context.go(AppRoutes.portalWorkspace(invite.workspaceId)),
         iconBackground: AppColors.successContainer,
         iconColor: AppColors.onSuccessContainer,
+      );
+    }
+
+    if (invite.status == InviteStatus.unknown) {
+      return StateView(
+        icon: Icons.info_outline,
+        title: 'Invitation unavailable',
+        message:
+            'This invitation cannot be opened. Ask the project admin to send a new invite.',
+        actionLabel: 'Go to home',
+        onAction: () => context.go(AppRoutes.home),
       );
     }
 

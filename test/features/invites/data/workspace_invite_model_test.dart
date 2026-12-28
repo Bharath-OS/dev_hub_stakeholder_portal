@@ -31,6 +31,6 @@ void main() {
       docId: 'stakeholder-1',
       data: {'email': 'client@example.com', 'status': 'mystery'},
     );
-    expect(invite.status, InviteStatus.rejected);
+    expect(invite.status, InviteStatus.unknown);
   });
 }

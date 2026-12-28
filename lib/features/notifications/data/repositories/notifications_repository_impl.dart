@@ -119,7 +119,15 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
     if (!enabled) {
       return unregisterToken(email);
     }
-    return requestPermissionAndRegister(email).then((result) => result.map((_) {}));
+    final result = await requestPermissionAndRegister(email);
+    return result.fold(left, (enabled) {
+      if (enabled) return right(null);
+      return left(
+        const ValidationFailure(
+          'Notifications were not enabled. Allow notifications in this browser and try again.',
+        ),
+      );
+    });
   }
 }
 

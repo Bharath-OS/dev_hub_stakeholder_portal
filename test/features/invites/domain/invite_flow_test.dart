@@ -45,11 +45,24 @@ void main() {
     );
   });
 
-  test('accepted invite for matching email can read progress', () {
+  test('accepted invite without a linked auth uid cannot read progress', () {
     expect(
       InviteAccess.canReadProgress(
         invite: pendingInvite(status: InviteStatus.accepted),
         signedInEmail: 'Client@Example.com',
+      ),
+      isFalse,
+    );
+  });
+
+  test('accepted invite bound to this account can read progress', () {
+    expect(
+      InviteAccess.canReadProgress(
+        invite: pendingInvite(
+          status: InviteStatus.accepted,
+        ).copyWith(linkedAuthUid: user.uid),
+        signedInEmail: 'Client@Example.com',
+        signedInUid: user.uid,
       ),
       isTrue,
     );
@@ -141,7 +154,9 @@ void main() {
 
   test('home lists accepted projects and pending invites only', () {
     final invites = [
-      pendingInvite(status: InviteStatus.accepted),
+      pendingInvite(
+        status: InviteStatus.accepted,
+      ).copyWith(linkedAuthUid: user.uid),
       WorkspaceInvite(
         id: 'stakeholder-2',
         workspaceId: 'ws-2',

@@ -17,4 +17,8 @@ abstract class InviteRepository {
     required InviteStatus status,
     required String linkedAuthUid,
   });
+
+  Future<Either<Failure, WorkspaceInvite>> ensureReportAccess(
+    WorkspaceInvite invite,
+  );
 }

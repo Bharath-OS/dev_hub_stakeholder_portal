@@ -12,10 +12,9 @@ class InviteAccess {
     if (invite.status != InviteStatus.accepted) return false;
     if (invite.email != signedInEmail.trim().toLowerCase()) return false;
     final linked = invite.linkedAuthUid;
-    if (linked != null && linked.isNotEmpty && signedInUid != null) {
-      return linked == signedInUid;
-    }
-    return true;
+    if (signedInUid == null || signedInUid.isEmpty) return false;
+    if (linked == null || linked.isEmpty) return false;
+    return linked == signedInUid;
   }
 
   static List<String> acceptedWorkspaceIds(
@@ -32,6 +31,7 @@ class InviteAccess {
           ),
         )
         .map((invite) => invite.workspaceId)
+        .toSet()
         .toList();
   }
 

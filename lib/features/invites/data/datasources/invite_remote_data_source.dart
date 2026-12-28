@@ -15,4 +15,6 @@ abstract class InviteRemoteDataSource {
     required InviteStatus status,
     required String linkedAuthUid,
   });
+
+  Future<void> ensureReportAccess(WorkspaceInviteModel invite);
 }

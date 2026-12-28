@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dev_hub_stakeholder_portal/core/error/failures.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/announcement_sort.dart';
+import 'package:dev_hub_stakeholder_portal/features/portal/domain/team_membership.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/data/models/announcement_model.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/data/models/member_model.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/data/models/milestone_model.dart';
@@ -44,7 +46,7 @@ class PortalRepositoryImpl implements PortalRepository {
       }
       return right(summaries);
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(_mapError(e));
     }
   }
 
@@ -71,7 +73,7 @@ class PortalRepositoryImpl implements PortalRepository {
     if (cards.isEmpty) {
       final error = results.map((result) => result.error).whereType<Object>();
       if (error.isNotEmpty) {
-        return left(ServerFailure(error.first.toString()));
+        return left(_mapError(error.first));
       }
     }
     return right(cards);
@@ -214,6 +216,7 @@ class PortalRepositoryImpl implements PortalRepository {
       );
 
       final teamsSnap = await wsRef.collection('Teams').get();
+      final membersSnap = await wsRef.collection('Members').get();
       final tasks = <TaskModel>[];
       final teams = <TeamModel>[];
 
@@ -237,7 +240,6 @@ class PortalRepositoryImpl implements PortalRepository {
           leadIds.addAll(leadRaw.map((e) => e.toString()));
         }
 
-        final membersSnap = await wsRef.collection('Members').get();
         final memberIds = <String>{};
         final memberIdList = teamData['member ids'] ?? teamData['members'];
         if (memberIdList is List) {
@@ -246,7 +248,14 @@ class PortalRepositoryImpl implements PortalRepository {
 
         final members =
             membersSnap.docs
-                .where((doc) => memberIds.isEmpty || memberIds.contains(doc.id))
+                .where(
+                  (doc) => memberBelongsToTeam(
+                    teamId: teamDoc.id,
+                    memberDocId: doc.id,
+                    memberData: doc.data(),
+                    teamMemberIds: memberIds,
+                  ),
+                )
                 .map(
                   (doc) => MemberModel.fromFirestore(
                     doc.id,
@@ -292,7 +301,7 @@ class PortalRepositoryImpl implements PortalRepository {
           announcementsSnap.docs
               .map((d) => AnnouncementModel.fromFirestore(d.id, d.data()))
               .toList()
-            ..sort((a, b) => b.createdAtLabel.compareTo(a.createdAtLabel));
+            ..sort(compareAnnouncements);
 
       final progress = _calculator.calculate(
         tasks
@@ -313,7 +322,16 @@ class PortalRepositoryImpl implements PortalRepository {
         ),
       );
     } catch (e) {
-      return left(ServerFailure(e.toString()));
+      return left(_mapError(e));
     }
+  }
+
+  Failure _mapError(Object error) {
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      return const UnauthorizedFailure(
+        'You don\'t have access to this project.',
+      );
+    }
+    return ServerFailure(error.toString());
   }
 }

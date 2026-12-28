@@ -39,18 +39,21 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
   void didUpdateWidget(covariant PortalScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.workspaceId != widget.workspaceId) {
+      _featureFilter = null;
       _loadPortal();
     }
   }
 
   Future<void> _bootstrap() async {
     final session = ref.read(sessionNotifierProvider);
+    if (!session.invitesLoaded) return;
     final workspaceIds = session.acceptedWorkspaceIds;
     if (workspaceIds.isEmpty) return;
 
     await ref
         .read(portalNotifierProvider.notifier)
         .loadWorkspaces(workspaceIds);
+    if (!mounted) return;
     _loadPortal();
   }
 
@@ -64,8 +67,23 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionNotifierProvider, (previous, next) {
+      if (!next.invitesLoaded) return;
+      final workspaceId = widget.workspaceId;
+      if (workspaceId == null || !next.hasAccepted(workspaceId)) return;
+      final portal = ref.read(portalNotifierProvider);
+      final alreadyShowing =
+          portal.data?.workspace.id == workspaceId &&
+          (portal.status == PortalStatus.success ||
+              portal.status == PortalStatus.loading);
+      if (alreadyShowing) return;
+      _loadPortal();
+    });
+
     final portalState = ref.watch(portalNotifierProvider);
-    final online = ref.watch(connectivityServiceProvider).isOnline;
+    final online =
+        ref.watch(onlineStatusProvider).value ??
+        ref.read(connectivityServiceProvider).isOnline;
     final padding = ResponsiveLayout.pagePadding(context);
     final isDesktop = ResponsiveLayout.isDesktop(context);
 
@@ -97,7 +115,8 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
     bool isDesktop,
     bool online,
   ) {
-    if (portalState.status == PortalStatus.loading &&
+    if ((portalState.status == PortalStatus.loading ||
+            portalState.status == PortalStatus.initial) &&
         portalState.data == null) {
       return _loadingView(padding);
     }
@@ -155,6 +174,16 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (portalState.failureMessage != null) ...[
+                StateView(
+                  icon: Icons.error_outline,
+                  title: 'Could not refresh this project',
+                  message: portalState.failureMessage!,
+                  actionLabel: 'Retry',
+                  onAction: _loadPortal,
+                ),
+                const SizedBox(height: 16),
+              ],
               _projectHeader(
                 data.workspace.name,
                 data.workspace.description,
@@ -547,6 +576,32 @@ class _FeatureRow extends StatelessWidget {
   }
 }
 
+class _MilestoneStatusChip extends StatelessWidget {
+  const _MilestoneStatusChip({required this.state});
+
+  final String state;
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = state == 'closed';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: closed ? AppColors.successContainer : AppColors.infoContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        closed ? 'Closed' : 'Open',
+        style: AppTextStyles.caption.copyWith(
+          color: closed
+              ? AppColors.onSuccessContainer
+              : AppColors.onInfoContainer,
+        ),
+      ),
+    );
+  }
+}
+
 class _MilestoneRow extends StatelessWidget {
   const _MilestoneRow(this.milestone);
   final MilestoneItem milestone;
@@ -568,11 +623,7 @@ class _MilestoneRow extends StatelessWidget {
                   ),
                 ),
               ),
-              StatusChip(
-                status: milestone.state == 'closed'
-                    ? TaskWorkflowStatus.done
-                    : TaskWorkflowStatus.inProgress,
-              ),
+              _MilestoneStatusChip(state: milestone.state),
             ],
           ),
           Text(

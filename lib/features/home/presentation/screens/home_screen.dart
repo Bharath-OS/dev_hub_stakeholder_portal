@@ -22,7 +22,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<ProjectCard> _cards = const [];
   bool _loadingCards = false;
+  bool _responding = false;
   String? _cardError;
+  int _cardLoadId = 0;
 
   @override
   void initState() {
@@ -37,6 +39,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _loadCards() async {
+    final loadId = ++_cardLoadId;
     final ids = ref.read(sessionNotifierProvider).acceptedWorkspaceIds;
     if (ids.isEmpty) {
       setState(() {
@@ -49,12 +52,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     setState(() {
       _loadingCards = true;
-      _cardError = null;
+      if (_cards.isEmpty) _cardError = null;
     });
     final result = await ref
         .read(portalRepositoryProvider)
         .listProjectCards(ids);
-    if (!mounted) return;
+    if (!mounted || loadId != _cardLoadId) return;
     result.fold(
       (failure) => setState(() {
         _loadingCards = false;
@@ -63,13 +66,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       (cards) => setState(() {
         _cards = cards;
         _loadingCards = false;
+        _cardError = null;
       }),
     );
   }
 
   Future<void> _acceptPending(WorkspaceInvite invite) async {
+    if (_responding) return;
     final user = ref.read(sessionNotifierProvider).authUser;
     if (user == null) return;
+    setState(() => _responding = true);
     final result = await ref.read(acceptInviteProvider)(
       user: user,
       workspaceId: invite.workspaceId,
@@ -78,19 +84,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     await result.fold(
       (failure) async {
+        setState(() => _responding = false);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
       (_) async {
         await _refresh();
+        if (mounted) setState(() => _responding = false);
       },
     );
   }
 
   Future<void> _declinePending(WorkspaceInvite invite) async {
+    if (_responding) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Decline this invitation?'),
+        content: Text(
+          'Decline the invitation to ${invite.workspaceName}? You will need a new invite to open this project.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Decline'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     final user = ref.read(sessionNotifierProvider).authUser;
     if (user == null) return;
+    setState(() => _responding = true);
     final result = await ref.read(declineInviteProvider)(
       user: user,
       workspaceId: invite.workspaceId,
@@ -99,12 +129,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     await result.fold(
       (failure) async {
+        setState(() => _responding = false);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
       (_) async {
         await ref.read(sessionNotifierProvider.notifier).refreshInvites();
+        if (mounted) setState(() => _responding = false);
       },
     );
   }
@@ -122,8 +154,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : 1;
 
     ref.listen(sessionNotifierProvider, (previous, next) {
-      if (previous?.acceptedWorkspaceIds.join() !=
-          next.acceptedWorkspaceIds.join()) {
+      final previousIds = [...?previous?.acceptedWorkspaceIds]..sort();
+      final nextIds = [...next.acceptedWorkspaceIds]..sort();
+      if (previousIds.join(',') != nextIds.join(',')) {
         _loadCards();
       }
     });
@@ -148,10 +181,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       'Open a project to see its latest progress.',
                       style: AppTextStyles.body,
                     ),
+                    if (session.errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        session.errorMessage!,
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     if (_loadingCards && _cards.isEmpty)
                       _ProjectGridSkeleton(columns: columns)
-                    else if (_cardError != null)
+                    else if (_cardError != null && _cards.isEmpty)
                       StateView(
                         icon: Icons.error_outline,
                         title: 'Projects could not be loaded',
@@ -161,13 +203,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       )
                     else if (_cards.isEmpty)
                       const _EmptyProjects()
-                    else
+                    else ...[
+                      if (_cardError != null) ...[
+                        Text(
+                          _cardError!,
+                          style: AppTextStyles.body.copyWith(
+                            color: AppColors.error,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       _ProjectGrid(
                         cards: _cards,
                         columns: columns,
                         onOpen: (card) =>
                             context.go(AppRoutes.portalWorkspace(card.id)),
                       ),
+                    ],
                     if (pending.isNotEmpty) ...[
                       const SizedBox(height: 36),
                       Text('Invitations', style: AppTextStyles.title),
@@ -180,6 +232,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ...pending.map(
                         (invite) => _PendingInvite(
                           invite: invite,
+                          busy: _responding,
                           onAccept: () => _acceptPending(invite),
                           onDecline: () => _declinePending(invite),
                         ),
@@ -400,11 +453,13 @@ class _EmptyProjects extends StatelessWidget {
 class _PendingInvite extends StatelessWidget {
   const _PendingInvite({
     required this.invite,
+    required this.busy,
     required this.onAccept,
     required this.onDecline,
   });
 
   final WorkspaceInvite invite;
+  final bool busy;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
 
@@ -431,11 +486,17 @@ class _PendingInvite extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: PrimaryButton(label: 'Accept', onPressed: onAccept),
+                child: PrimaryButton(
+                  label: 'Accept',
+                  onPressed: busy ? null : onAccept,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: SecondaryButton(label: 'Decline', onPressed: onDecline),
+                child: SecondaryButton(
+                  label: 'Decline',
+                  onPressed: busy ? null : onDecline,
+                ),
               ),
             ],
           ),

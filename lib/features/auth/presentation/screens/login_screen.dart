@@ -23,7 +23,9 @@ class LoginScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionNotifierProvider);
-    final online = ref.watch(connectivityServiceProvider).isOnline;
+    final online =
+        ref.watch(onlineStatusProvider).value ??
+        ref.read(connectivityServiceProvider).isOnline;
     final isMobile = MediaQuery.sizeOf(context).width < 600;
     final redirect = _redirectOf(context);
     final isInviteReturn = InviteRedirect.isInvitePath(redirect);

@@ -78,6 +78,7 @@ class SessionNotifier extends Notifier<SessionState> {
   late SignOut _signOut;
   late InviteRepository _inviteRepository;
   StreamSubscription<AuthUser?>? _authSub;
+  int _inviteLoadId = 0;
 
   @override
   SessionState build() {
@@ -104,15 +105,24 @@ class SessionNotifier extends Notifier<SessionState> {
   }
 
   Future<void> bootstrap() async {
-    final current = _authRepository.currentUser;
-    if (current != null) {
-      await _loadInvites(current);
+    try {
+      final user = await _authRepository.authStateChanges().first.timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => _authRepository.currentUser,
+      );
+      if (user != null) {
+        await _loadInvites(user);
+      }
+    } catch (error) {
+      state = state.copyWith(errorMessage: error.toString());
+    } finally {
+      state = state.copyWith(isBootstrapped: true);
     }
-    state = state.copyWith(isBootstrapped: true);
   }
 
   Future<void> _onAuthChanged(AuthUser? user) async {
     if (user == null) {
+      _inviteLoadId++;
       state = const SessionState(
         isBootstrapped: true,
         authUser: null,
@@ -151,7 +161,9 @@ class SessionNotifier extends Notifier<SessionState> {
   }
 
   Future<void> _loadInvites(AuthUser user) async {
+    final loadId = ++_inviteLoadId;
     if (!user.emailVerified) {
+      if (!_isCurrentLoad(loadId, user)) return;
       state = SessionState(
         isBootstrapped: true,
         authUser: user,
@@ -167,14 +179,17 @@ class SessionNotifier extends Notifier<SessionState> {
     final result = await _inviteRepository.listForEmail(
       user.email.trim().toLowerCase(),
     );
+    if (!_isCurrentLoad(loadId, user)) return;
     result.fold(
       (failure) {
+        final keepExisting =
+            state.authUser?.uid == user.uid && state.invites.isNotEmpty;
         state = SessionState(
           isBootstrapped: true,
           authUser: user,
-          invites: const [],
+          invites: keepExisting ? state.invites : const [],
           invitesLoaded: true,
-          selectedWorkspaceId: null,
+          selectedWorkspaceId: keepExisting ? state.selectedWorkspaceId : null,
           isSigningIn: false,
           errorMessage: failure.message,
         );
@@ -193,6 +208,10 @@ class SessionNotifier extends Notifier<SessionState> {
     );
   }
 
+  bool _isCurrentLoad(int loadId, AuthUser user) {
+    return loadId == _inviteLoadId;
+  }
+
   Future<void> refreshInvites() async {
     final user = state.authUser;
     if (user == null) return;
@@ -204,7 +223,13 @@ class SessionNotifier extends Notifier<SessionState> {
   }
 
   Future<void> signOut() async {
-    await _signOut();
+    final result = await _signOut();
+    final failed = result.fold((failure) => failure.message, (_) => null);
+    if (failed != null) {
+      state = state.copyWith(errorMessage: failed);
+      return;
+    }
+    _inviteLoadId++;
     state = const SessionState(
       isBootstrapped: true,
       authUser: null,

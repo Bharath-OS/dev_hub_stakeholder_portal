@@ -46,6 +46,7 @@ void main() {
       inviteToken: 'token-$workspaceId',
       status: status,
       invitedBy: 'admin-1',
+      linkedAuthUid: status == InviteStatus.accepted ? 'uid-1' : null,
     );
   }
 
@@ -117,6 +118,8 @@ void main() {
 
     await pumpInvite(tester, invites: invites, auth: auth);
     await tester.tap(find.text('Decline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Decline'));
     await tester.pumpAndSettle();
 
     expect(find.text('Invitation declined'), findsOneWidget);

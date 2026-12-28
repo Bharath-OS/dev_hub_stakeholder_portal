@@ -52,7 +52,11 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
         docId: doc.id,
         data: doc.data(),
       );
-      await _ensureReportAccess(invite);
+      try {
+        await ensureReportAccess(invite);
+      } catch (_) {
+        // One access write must not hide the rest of the invitation list.
+      }
       invites.add(invite);
     }
     return invites;
@@ -85,18 +89,20 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
       'respondedAt': FieldValue.serverTimestamp(),
       if (status == InviteStatus.accepted) 'linkedAuthUid': linkedAuthUid,
     });
-    final updated = await getInvite(
+    var updated = await getInvite(
       workspaceId: workspaceId,
       inviteId: inviteId,
     );
+    updated ??= await getInvite(workspaceId: workspaceId, inviteId: inviteId);
     if (updated == null) {
       throw StateError('Invitation disappeared after response.');
     }
-    await _ensureReportAccess(updated);
+    await ensureReportAccess(updated);
     return updated;
   }
 
-  Future<void> _ensureReportAccess(WorkspaceInviteModel invite) async {
+  @override
+  Future<void> ensureReportAccess(WorkspaceInviteModel invite) async {
     final user = _auth.currentUser;
     if (user == null || invite.status != InviteStatus.accepted) return;
     if (invite.linkedAuthUid != user.uid) return;

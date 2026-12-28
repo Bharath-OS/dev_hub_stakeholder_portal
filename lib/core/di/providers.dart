@@ -33,6 +33,12 @@ final connectivityServiceProvider = Provider<ConnectivityService>((ref) {
   return ConnectivityPlusService(connectivity: Connectivity());
 });
 
+final onlineStatusProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.watch(connectivityServiceProvider);
+  yield service.isOnline;
+  yield* service.onlineStream;
+});
+
 final firebaseAuthProvider = Provider<FirebaseAuth>(
   (ref) => FirebaseAuth.instance,
 );

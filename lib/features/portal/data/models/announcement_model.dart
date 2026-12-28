@@ -10,19 +10,17 @@ class AnnouncementModel extends AnnouncementItem {
     required super.createdByName,
     required super.createdAtLabel,
     required super.pinned,
+    super.createdAt,
   });
 
   factory AnnouncementModel.fromFirestore(
     String id,
     Map<String, dynamic> data,
   ) {
-    final createdAt = data['createdAt'];
-    String label = '';
-    if (createdAt is Timestamp) {
-      label = PortalDates.formatDateTime(createdAt.toDate());
-    } else if (createdAt is String) {
-      label = PortalDates.format(createdAt);
-    }
+    final createdAt = _parseCreatedAt(data['createdAt']);
+    final label = createdAt == null
+        ? ''
+        : PortalDates.formatDateTime(createdAt);
 
     return AnnouncementModel(
       id: id,
@@ -30,7 +28,15 @@ class AnnouncementModel extends AnnouncementItem {
       body: data['body'] as String? ?? '',
       createdByName: data['createdByName'] as String? ?? 'Team',
       createdAtLabel: label,
+      createdAt: createdAt,
       pinned: data['pinned'] as bool? ?? false,
     );
+  }
+
+  static DateTime? _parseCreatedAt(dynamic raw) {
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+    if (raw is String) return DateTime.tryParse(raw);
+    return null;
   }
 }
