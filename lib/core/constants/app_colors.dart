@@ -43,6 +43,19 @@ class AppColors {
   static const Color outlineVariant = Color(0xFFC7C4D8);
   static const Color border = Color(0xFFE5E7EB);
 
+  /// Accessible caption and helper text. Must stay at or above 4.5:1 on
+  /// [background], [surfaceContainerLowest], and [surfaceContainer].
+  static const Color captionText = Color(0xFF464555);
+
+  /// Card and control borders that remain visible on white and page surfaces.
+  static const Color strongBorder = Color(0xFF777587);
+
+  /// Progress track with at least 3:1 contrast against white cards.
+  static const Color progressTrack = Color(0xFF777587);
+
+  /// Skeleton fill that remains visible on [background] and white cards.
+  static const Color skeletonBase = Color(0xFFC7C4D8);
+
   // Status & Semantic Colors
   static const Color error = Color(0xFFBA1A1A);
   static const Color onError = Color(0xFFFFFFFF);

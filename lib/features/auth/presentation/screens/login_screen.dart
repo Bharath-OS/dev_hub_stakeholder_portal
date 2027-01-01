@@ -29,6 +29,7 @@ class LoginScreen extends ConsumerWidget {
         ref.read(connectivityServiceProvider).isOnline;
     final isMobile =
         MediaQuery.sizeOf(context).width < AppLayout.mobileBreakpoint;
+    final pagePadding = ResponsiveLayout.pagePadding(context);
     final redirect = _redirectOf(context);
     final isInviteReturn = InviteRedirect.isInvitePath(redirect);
     final helperStyle = AppTextStyles.body.copyWith(
@@ -40,123 +41,127 @@ class LoginScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          if (!online)
-            const OfflineBanner(
-              message: "You're offline. Check your connection.",
-            ),
-          Expanded(
-            child: Stack(
-              children: [
-                if (!isMobile)
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: AppColors.softAccentGradient,
-                    ),
-                  ),
-                Center(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.all(isMobile ? 16 : 24),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppLayout.loginCardMaxWidth,
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (!online)
+              const OfflineBanner(
+                message: "You're offline. Check your connection.",
+              ),
+            Expanded(
+              child: Stack(
+                children: [
+                  if (!isMobile)
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: AppColors.softAccentGradient,
                       ),
-                      child: Card(
-                        margin: EdgeInsets.zero,
-                        color: AppColors.surfaceContainerLowest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: AppColors.border),
+                    ),
+                  Center(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(pagePadding),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppLayout.loginCardMaxWidth,
                         ),
-                        elevation: 0,
-                        child: Padding(
-                          padding: EdgeInsets.all(isMobile ? 24 : 32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const DevHubLogo(size: 56),
-                              const SizedBox(height: 16),
-                              Text(
-                                InviteRedirect.loginTitle(redirect),
-                                style: isMobile
-                                    ? AppTextStyles.displayMobile
-                                    : AppTextStyles.heading,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                InviteRedirect.loginHelperCopy(redirect),
-                                style: helperStyle,
-                              ),
-                              if (isInviteReturn) ...[
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          color: AppColors.surfaceContainerLowest,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(
+                              color: AppColors.strongBorder,
+                            ),
+                          ),
+                          elevation: 0,
+                          child: Padding(
+                            padding: EdgeInsets.all(isMobile ? 24 : 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const DevHubLogo(size: 56),
+                                const SizedBox(height: 16),
+                                Text(
+                                  InviteRedirect.loginTitle(redirect),
+                                  style: isMobile
+                                      ? AppTextStyles.displayMobile
+                                      : AppTextStyles.heading,
+                                ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'After you sign in, we will return you to the invitation.',
+                                  InviteRedirect.loginHelperCopy(redirect),
                                   style: helperStyle,
                                 ),
-                              ],
-                              if (session.errorMessage != null) ...[
-                                const SizedBox(height: 16),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.errorContainer,
-                                    borderRadius: BorderRadius.circular(8),
+                                if (isInviteReturn) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'After you sign in, we will return you to the invitation.',
+                                    style: helperStyle,
                                   ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.error_outline,
-                                        color: AppColors.onErrorContainer,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          session.errorMessage!,
-                                          style: AppTextStyles.bodyMedium
-                                              .copyWith(
-                                                color:
-                                                    AppColors.onErrorContainer,
-                                              ),
+                                ],
+                                if (session.errorMessage != null) ...[
+                                  const SizedBox(height: 16),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.errorContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline,
+                                          color: AppColors.onErrorContainer,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            session.errorMessage!,
+                                            style: AppTextStyles.bodyMedium
+                                                .copyWith(
+                                                  color: AppColors
+                                                      .onErrorContainer,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                ],
+                                const SizedBox(height: 24),
+                                SecondaryButton(
+                                  label: session.isSigningIn
+                                      ? 'Signing in...'
+                                      : session.errorMessage == null
+                                      ? 'Continue with Google'
+                                      : 'Try again with Google',
+                                  onPressed: session.isSigningIn
+                                      ? null
+                                      : () => ref
+                                            .read(
+                                              sessionNotifierProvider.notifier,
+                                            )
+                                            .signInWithGoogle(),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Access is read-only and limited to projects shared with you.',
+                                  style: footerStyle,
                                 ),
                               ],
-                              const SizedBox(height: 24),
-                              SecondaryButton(
-                                label: session.isSigningIn
-                                    ? 'Signing in...'
-                                    : session.errorMessage == null
-                                    ? 'Continue with Google'
-                                    : 'Try again with Google',
-                                onPressed: session.isSigningIn
-                                    ? null
-                                    : () => ref
-                                          .read(
-                                            sessionNotifierProvider.notifier,
-                                          )
-                                          .signInWithGoogle(),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Access is read-only and limited to projects shared with you.',
-                                style: footerStyle,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

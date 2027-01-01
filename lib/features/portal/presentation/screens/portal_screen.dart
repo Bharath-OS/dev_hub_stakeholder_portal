@@ -1,6 +1,7 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_radii.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
@@ -93,22 +94,31 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: const StakeholderAppBar(),
-      body: Column(
-        children: [
-          _ReportToolbar(
-            workspaceName:
-                portalState.data?.workspace.name ?? AppCopy.projectFallback,
-            onBack: () => context.go(AppRoutes.home),
-            onRefresh: _loadPortal,
-          ),
-          if (!online)
-            const OfflineBanner(
-              message: "You're offline. Showing the last loaded data.",
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            _ReportToolbar(
+              workspaceName:
+                  portalState.data?.workspace.name ?? AppCopy.projectFallback,
+              onBack: () => context.go(AppRoutes.home),
+              onRefresh: _loadPortal,
             ),
-          Expanded(
-            child: _buildBody(context, portalState, padding, isDesktop, online),
-          ),
-        ],
+            if (!online)
+              const OfflineBanner(
+                message: "You're offline. Showing the last loaded data.",
+              ),
+            Expanded(
+              child: _buildBody(
+                context,
+                portalState,
+                padding,
+                isDesktop,
+                online,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -128,29 +138,35 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
 
     if (portalState.status == PortalStatus.error && portalState.data == null) {
       if (!online) {
-        return StateView(
-          icon: Icons.wifi_off,
-          title: 'No internet connection',
-          message: 'Reconnect and retry to load your project.',
-          actionLabel: 'Retry',
-          onAction: _loadPortal,
+        return _centeredScroll(
+          StateView(
+            icon: Icons.wifi_off,
+            title: 'No internet connection',
+            message: 'Reconnect and retry to load your project.',
+            actionLabel: 'Retry',
+            onAction: _loadPortal,
+          ),
         );
       }
-      return StateView(
-        icon: Icons.error_outline,
-        title: 'Something went wrong',
-        message: portalState.failureMessage ?? 'Please try again.',
-        actionLabel: 'Retry',
-        onAction: _loadPortal,
+      return _centeredScroll(
+        StateView(
+          icon: Icons.error_outline,
+          title: 'Something went wrong',
+          message: portalState.failureMessage ?? 'Please try again.',
+          actionLabel: 'Retry',
+          onAction: _loadPortal,
+        ),
       );
     }
 
     final data = portalState.data;
     if (data == null) {
-      return const StateView(
-        icon: Icons.folder_open,
-        title: 'No projects shared yet',
-        message: "Your admin hasn't shared a project with you yet.",
+      return _centeredScroll(
+        const StateView(
+          icon: Icons.folder_open,
+          title: 'No projects shared yet',
+          message: "Your admin hasn't shared a project with you yet.",
+        ),
       );
     }
 
@@ -321,19 +337,32 @@ class _PortalScreenState extends ConsumerState<PortalScreen> {
   }
 
   Widget _loadingView(double padding) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.all(padding),
-      child: Column(
-        children: const [
+      child: const Column(
+        children: [
           SkeletonBox(height: 64, width: double.infinity),
           SizedBox(height: 16),
-          SkeletonBox(height: 160, width: double.infinity, radius: 16),
+          SkeletonBox(height: 160, width: double.infinity, radius: AppRadii.lg),
           SizedBox(height: 16),
-          SkeletonBox(height: 120, width: double.infinity, radius: 12),
+          SkeletonBox(height: 120, width: double.infinity, radius: AppRadii.md),
         ],
       ),
     );
   }
+}
+
+Widget _centeredScroll(Widget child) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      return SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 class _ReportToolbar extends StatelessWidget {
@@ -349,36 +378,49 @@ class _ReportToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final padding = ResponsiveLayout.pagePadding(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: EdgeInsets.symmetric(horizontal: padding, vertical: 10),
       decoration: const BoxDecoration(
         color: AppColors.surfaceContainerLowest,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: AppColors.strongBorder)),
       ),
-      child: Row(
-        children: [
-          TextButton.icon(
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back, size: 18),
-            label: const Text('Your Projects'),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              workspaceName,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.onSurface,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showBackLabel = constraints.maxWidth >= 300;
+          return Row(
+            children: [
+              if (showBackLabel)
+                TextButton.icon(
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back, size: 18),
+                  label: const Text('Your Projects'),
+                )
+              else
+                IconButton(
+                  tooltip: 'Your Projects',
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  workspaceName,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                ),
               ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+              IconButton(
+                tooltip: 'Refresh',
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -439,7 +481,7 @@ Widget _progressHero(PortalData data) {
     padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
       gradient: AppColors.overviewGradient,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadii.lg),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,7 +496,7 @@ Widget _progressHero(PortalData data) {
         ),
         const SizedBox(height: 12),
         ClipRRect(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
           child: LinearProgressIndicator(
             minHeight: 8,
             value: progress.total == 0 ? 0 : progress.percent / 100,
@@ -499,13 +541,22 @@ Widget _kpiGrid(PortalData data, {required bool compact}) {
   ];
 
   if (compact) {
-    return Column(
-      children: [
-        Row(children: children.take(2).toList()),
-        const SizedBox(height: 8),
-        Row(children: children.skip(2).toList()),
-      ],
-    );
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i += 2) {
+      final slice = children.skip(i).take(2).toList();
+      rows.add(
+        Row(
+          children: [
+            ...slice,
+            if (slice.length == 1) const Expanded(child: SizedBox.shrink()),
+          ],
+        ),
+      );
+      if (i + 2 < children.length) {
+        rows.add(const SizedBox(height: 8));
+      }
+    }
+    return Column(children: rows);
   }
 
   return Column(children: [Row(children: children)]);
@@ -528,13 +579,17 @@ class _KpiTile extends StatelessWidget {
         color: isOverdue
             ? AppColors.errorContainer
             : AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.strongBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (status != null) StatusChip(status: status!),
+          if (status != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusChip(status: status!),
+            ),
           Text(
             '$count',
             style: AppTextStyles.heading.copyWith(
@@ -545,8 +600,12 @@ class _KpiTile extends StatelessWidget {
           ),
           Text(
             label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.caption.copyWith(
-              color: isOverdue ? AppColors.onErrorContainer : AppColors.outline,
+              color: isOverdue
+                  ? AppColors.onErrorContainer
+                  : AppColors.captionText,
             ),
           ),
         ],
@@ -564,50 +623,45 @@ class _FeatureRow extends StatelessWidget {
     final updated = PortalDates.format(task.updatedAt);
     final due = PortalDates.format(task.dueDate);
 
+    final dueLabel = due.isEmpty
+        ? ''
+        : task.isOverdue
+        ? 'Overdue · Due $due'
+        : 'Due $due';
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                Text(task.teamName, style: AppTextStyles.caption),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    StatusChip(status: task.status),
-                    PriorityChip(priority: task.priority),
-                    if (task.linkedPr != null)
-                      PrBadge(linkedPr: task.linkedPr!),
-                  ],
-                ),
-              ],
+          Text(
+            task.title,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.onSurface,
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Text(task.teamName, style: AppTextStyles.caption),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              if (due.isNotEmpty)
-                Text(
-                  'Due $due',
-                  style: AppTextStyles.caption.copyWith(
-                    color: task.isOverdue ? AppColors.error : AppColors.outline,
-                  ),
-                ),
-              if (updated.isNotEmpty)
-                Text('Updated $updated', style: AppTextStyles.caption),
+              StatusChip(status: task.status),
+              PriorityChip(priority: task.priority),
+              if (task.linkedPr != null) PrBadge(linkedPr: task.linkedPr!),
             ],
           ),
+          if (dueLabel.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              dueLabel,
+              style: AppTextStyles.caption.copyWith(
+                color: task.isOverdue ? AppColors.error : AppColors.captionText,
+              ),
+            ),
+          ],
+          if (updated.isNotEmpty)
+            Text('Updated $updated', style: AppTextStyles.caption),
         ],
       ),
     );
@@ -626,7 +680,7 @@ class _MilestoneStatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: closed ? AppColors.successContainer : AppColors.infoContainer,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         closed ? 'Closed' : 'Open',
@@ -667,9 +721,13 @@ class _MilestoneRow extends StatelessWidget {
           Text(
             PortalDates.format(milestone.dueDate).isEmpty
                 ? 'No due date'
+                : milestone.isOverdue
+                ? 'Overdue · Due ${PortalDates.format(milestone.dueDate)}'
                 : 'Due ${PortalDates.format(milestone.dueDate)}',
             style: AppTextStyles.caption.copyWith(
-              color: milestone.isOverdue ? AppColors.error : AppColors.outline,
+              color: milestone.isOverdue
+                  ? AppColors.error
+                  : AppColors.captionText,
             ),
           ),
           const SizedBox(height: 4),
@@ -677,7 +735,7 @@ class _MilestoneRow extends StatelessWidget {
             value: milestone.totalIssues == 0
                 ? 0
                 : milestone.progressPercent / 100,
-            backgroundColor: AppColors.surfaceContainerHigh,
+            backgroundColor: AppColors.progressTrack,
             color: AppColors.primary,
           ),
           Text(
@@ -696,27 +754,6 @@ class _TeamBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (ResponsiveLayout.isMobile(context)) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${team.name} · ${team.membersCount} members',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...team.members.map((member) => _memberRow(member, spaced: true)),
-          ],
-        ),
-      );
-    }
-
-    final columns = ResponsiveLayout.isDesktop(context) ? 4 : 3;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -729,30 +766,19 @@ class _TeamBlock extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              childAspectRatio: 2.4,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-            ),
-            itemCount: team.members.length,
-            itemBuilder: (context, index) => _memberRow(team.members[index]),
-          ),
+          ...team.members.map((member) => _memberRow(member)),
         ],
       ),
     );
   }
 
-  Widget _memberRow(TeamMember member, {bool spaced = false}) {
+  Widget _memberRow(TeamMember member) {
     return Container(
-      margin: EdgeInsets.only(bottom: spaced ? 8 : 0),
+      margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.strongBorder),
+        borderRadius: BorderRadius.circular(AppRadii.md),
       ),
       child: Row(
         children: [
@@ -767,14 +793,22 @@ class _TeamBlock extends StatelessWidget {
               children: [
                 Text(
                   member.name,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: AppColors.onSurface,
                   ),
                 ),
-                Text(member.login, style: AppTextStyles.caption),
+                Text(
+                  member.login,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption,
+                ),
                 Text(
                   member.role,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.caption.copyWith(
                     color: member.isTeamLead
                         ? AppColors.onPrimaryFixed
@@ -870,17 +904,26 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primaryFixed : AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            color: selected ? AppColors.onPrimaryFixed : AppColors.outline,
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primaryFixed
+                : AppColors.surfaceContainer,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            border: Border.all(color: AppColors.strongBorder),
+          ),
+          child: Text(
+            label,
+            style: AppTextStyles.caption.copyWith(
+              color: selected
+                  ? AppColors.onPrimaryFixed
+                  : AppColors.captionText,
+            ),
           ),
         ),
       ),

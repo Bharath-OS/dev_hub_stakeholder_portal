@@ -11,14 +11,25 @@ class LoggedOutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: StateView(
-        icon: Icons.check_circle_outline,
-        title: "You're signed out",
-        message: 'Sign in again to view your projects.',
-        actionLabel: 'Sign in again',
-        onAction: () => context.go(AppRoutes.login),
-        iconBackground: AppColors.successContainer,
-        iconColor: AppColors.onSuccessContainer,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: StateView(
+                  icon: Icons.check_circle_outline,
+                  title: "You're signed out",
+                  message: 'Sign in again to view your projects.',
+                  actionLabel: 'Sign in again',
+                  onAction: () => context.go(AppRoutes.login),
+                  iconBackground: AppColors.successContainer,
+                  iconColor: AppColors.onSuccessContainer,
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

@@ -152,7 +152,8 @@ class SessionNotifier extends Notifier<SessionState> {
         },
         (user) async {
           await _loadInvites(user);
-          state = state.copyWith(isSigningIn: false, clearError: true);
+          // Keep invite-load or email-verification errors set by _loadInvites.
+          state = state.copyWith(isSigningIn: false);
         },
       );
     } catch (e) {

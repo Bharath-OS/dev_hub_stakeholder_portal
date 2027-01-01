@@ -63,7 +63,7 @@ class AppTextStyles {
     fontSize: 13,
     fontWeight: FontWeight.w500,
     height: 18 / 13,
-    color: AppColors.outline,
+    color: AppColors.captionText,
   );
 
   static const TextStyle button = TextStyle(
@@ -80,6 +80,6 @@ class AppTextStyles {
     fontWeight: FontWeight.w700,
     height: 14 / 10,
     letterSpacing: 0.8,
-    color: AppColors.outline,
+    color: AppColors.captionText,
   );
 }

@@ -17,28 +17,46 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final VoidCallback? onLogoTap;
 
   @override
-  Size get preferredSize => const Size.fromHeight(AppLayout.appBarHeight);
+  Size get preferredSize {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final topInset = views.isEmpty || views.first.devicePixelRatio == 0
+        ? 0.0
+        : views.first.viewPadding.top / views.first.devicePixelRatio;
+    return Size.fromHeight(AppLayout.appBarHeight + topInset);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionNotifierProvider);
     final user = session.authUser;
+    final compact = MediaQuery.sizeOf(context).width < 380;
 
     return Material(
       color: AppColors.surfaceContainerLowest,
       child: SafeArea(
         bottom: false,
         child: Container(
-          height: 64,
+          height: AppLayout.appBarHeight,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.border)),
+            border: Border(bottom: BorderSide(color: AppColors.strongBorder)),
           ),
           child: Row(
             children: [
               Expanded(
                 child: InkWell(
-                  onTap: onLogoTap ?? () => context.go(AppRoutes.home),
+                  onTap:
+                      onLogoTap ??
+                      () {
+                        final current = ref.read(sessionNotifierProvider);
+                        if (current.isAuthenticated &&
+                            current.invitesLoaded &&
+                            current.invites.isEmpty) {
+                          context.go(AppRoutes.noAccess);
+                          return;
+                        }
+                        context.go(AppRoutes.home);
+                      },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -48,16 +66,18 @@ class StakeholderAppBar extends ConsumerWidget implements PreferredSizeWidget {
                     child: Row(
                       children: [
                         const DevHubLogo(size: 32),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            'DevHub Stakeholder Portal',
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.onSurface,
+                        if (!compact) ...[
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              'DevHub Stakeholder Portal',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.onSurface,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

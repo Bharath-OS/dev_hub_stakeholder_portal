@@ -17,6 +17,14 @@ class InviteRepositoryImpl implements InviteRepository {
   ) async {
     try {
       final invites = await _remote.listForEmail(email.trim().toLowerCase());
+      for (final invite in invites) {
+        if (invite.status != InviteStatus.accepted) continue;
+        try {
+          await _remote.ensureReportAccess(invite);
+        } catch (e) {
+          return left(_mapError(e, responding: true));
+        }
+      }
       return right(invites);
     } catch (e) {
       return left(_mapError(e));
@@ -86,14 +94,44 @@ class InviteRepositoryImpl implements InviteRepository {
   }
 
   Failure _mapError(Object error, {bool responding = false}) {
+    final code = _errorCode(error);
     final message = error.toString();
-    if (message.contains('permission-denied')) {
+
+    if (_isPermissionDenied(code, message)) {
       return UnauthorizedFailure(
         responding
             ? 'This invitation could not be updated. Sign in with the invited Google account and try again.'
             : 'This invitation could not be loaded. Sign in with the invited Google account, or ask the project admin to confirm the invite.',
       );
     }
+
+    if (_isNotFound(code, message)) {
+      return const NotFoundFailure('Invitation not found');
+    }
+
     return ServerFailure(message);
+  }
+
+  String? _errorCode(Object error) {
+    try {
+      final code = (error as dynamic).code;
+      if (code is String && code.isNotEmpty) {
+        return code;
+      }
+    } catch (_) {
+      // Some thrown objects do not expose a Firebase-style code field.
+    }
+    return null;
+  }
+
+  bool _isPermissionDenied(String? code, String message) {
+    if (code == 'permission-denied') return true;
+    return message.contains('permission-denied');
+  }
+
+  bool _isNotFound(String? code, String message) {
+    if (code == 'not-found') return true;
+    return message.contains('not-found') ||
+        message.contains('[cloud_firestore/not-found]');
   }
 }

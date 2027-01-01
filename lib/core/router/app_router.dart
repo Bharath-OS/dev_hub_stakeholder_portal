@@ -1,3 +1,4 @@
+import 'package:dev_hub_stakeholder_portal/core/router/route_unavailable_screen.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/providers/session_notifier.dart';
 import 'package:dev_hub_stakeholder_portal/features/auth/presentation/screens/landing_screen.dart';
@@ -22,12 +23,23 @@ final routerRefreshProvider = Provider<RouterRefresh>((ref) {
   return refresh;
 });
 
+String? _safeRedirect(GoRouterState state) {
+  final redirect = state.uri.queryParameters['redirect'];
+  if (redirect != null &&
+      redirect.startsWith('/') &&
+      !redirect.startsWith('//')) {
+    return redirect;
+  }
+  return null;
+}
+
 final goRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ref.watch(routerRefreshProvider);
 
   return GoRouter(
     initialLocation: AppRoutes.root,
     refreshListenable: refresh,
+    errorBuilder: (context, state) => const RouteUnavailableScreen(),
     redirect: (context, state) {
       final session = ref.read(sessionNotifierProvider);
       final path = state.matchedLocation;
@@ -46,9 +58,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       if (!session.invitesLoaded) return null;
 
-      if (session.invites.isEmpty && path != AppRoutes.noAccess) {
-        // Invite links can still be opened; the screen explains a mismatch.
-        if (path == AppRoutes.invite) return null;
+      // First-time invitees with no listed invites must still open invite links.
+      if (path == AppRoutes.invite) return null;
+
+      if (session.invites.isEmpty) {
+        if (path == AppRoutes.login) {
+          final redirect = _safeRedirect(state);
+          if (redirect != null) return redirect;
+        }
+        // Signed-in users with no invites may stay on the designed no-access page.
+        if (path == AppRoutes.noAccess) return null;
         return AppRoutes.noAccess;
       }
 
@@ -56,12 +75,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           path == AppRoutes.login ||
           path == AppRoutes.loggedOut ||
           path == AppRoutes.noAccess) {
-        final redirect = state.uri.queryParameters['redirect'];
-        if (redirect != null &&
-            redirect.startsWith('/') &&
-            !redirect.startsWith('//')) {
-          return redirect;
-        }
+        final redirect = _safeRedirect(state);
+        if (redirect != null) return redirect;
         return AppRoutes.home;
       }
 
