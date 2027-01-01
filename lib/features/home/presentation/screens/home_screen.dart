@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_radii.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/core/di/providers.dart';
 import 'package:dev_hub_stakeholder_portal/core/router/routes.dart';
@@ -165,97 +166,101 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: const StakeholderAppBar(),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(padding, 28, padding, 40),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AppLayout.homeContentMaxWidth,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Your Projects', style: AppTextStyles.heading),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Open a project to see its latest progress.',
-                      style: AppTextStyles.body,
-                    ),
-                    if (session.errorMessage != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        session.errorMessage!,
-                        style: AppTextStyles.body.copyWith(
-                          color: AppColors.error,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    if (_loadingCards && _cards.isEmpty)
-                      _ProjectGridSkeleton(columns: columns)
-                    else if (_cardError != null && _cards.isEmpty)
-                      StateView(
-                        icon: Icons.error_outline,
-                        title: 'Projects could not be loaded',
-                        message: _cardError!,
-                        actionLabel: 'Try again',
-                        onAction: _loadCards,
-                      )
-                    else if (_cards.isEmpty)
-                      const _EmptyProjects()
-                    else ...[
-                      if (_cardError != null) ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _cardError!,
-                                style: AppTextStyles.body.copyWith(
-                                  color: AppColors.error,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _loadCards,
-                              child: const Text('Try again'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      _ProjectGrid(
-                        cards: _cards,
-                        columns: columns,
-                        onOpen: (card) =>
-                            context.go(AppRoutes.portalWorkspace(card.id)),
-                      ),
-                    ],
-                    if (pending.isNotEmpty) ...[
-                      const SizedBox(height: 36),
-                      Text('Invitations', style: AppTextStyles.title),
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(padding, 28, padding, 40),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppLayout.homeContentMaxWidth,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Your Projects', style: AppTextStyles.heading),
                       const SizedBox(height: 8),
                       Text(
-                        'Accept an invitation to add that project here.',
+                        'Open a project to see its latest progress.',
                         style: AppTextStyles.body,
                       ),
-                      const SizedBox(height: 16),
-                      ...pending.map(
-                        (invite) => _PendingInvite(
-                          invite: invite,
-                          busy: _responding,
-                          onAccept: () => _acceptPending(invite),
-                          onDecline: () => _declinePending(invite),
+                      if (session.errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        StateView(
+                          icon: Icons.error_outline,
+                          title: 'Could not load invitations',
+                          message: _safeErrorMessage(session.errorMessage!),
+                          actionLabel: 'Try again',
+                          onAction: _refresh,
                         ),
-                      ),
+                      ],
+                      const SizedBox(height: 24),
+                      if (_loadingCards && _cards.isEmpty)
+                        _ProjectGridSkeleton(columns: columns)
+                      else if (_cardError != null && _cards.isEmpty)
+                        StateView(
+                          icon: Icons.error_outline,
+                          title: 'Projects could not be loaded',
+                          message: _safeErrorMessage(_cardError!),
+                          actionLabel: 'Try again',
+                          onAction: _loadCards,
+                        )
+                      else if (_cards.isEmpty)
+                        const _EmptyProjects()
+                      else ...[
+                        if (_cardError != null) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _safeErrorMessage(_cardError!),
+                                  style: AppTextStyles.body.copyWith(
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _loadCards,
+                                child: const Text('Try again'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        _ProjectGrid(
+                          cards: _cards,
+                          columns: columns,
+                          onOpen: (card) =>
+                              context.go(AppRoutes.portalWorkspace(card.id)),
+                        ),
+                      ],
+                      if (pending.isNotEmpty) ...[
+                        const SizedBox(height: 36),
+                        Text('Invitations', style: AppTextStyles.title),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Accept an invitation to add that project here.',
+                          style: AppTextStyles.body,
+                        ),
+                        const SizedBox(height: 16),
+                        ...pending.map(
+                          (invite) => _PendingInvite(
+                            invite: invite,
+                            busy: _responding,
+                            onAccept: () => _acceptPending(invite),
+                            onDecline: () => _declinePending(invite),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -311,12 +316,12 @@ class _ProjectCardTile extends StatelessWidget {
     return Material(
       color: AppColors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        side: const BorderSide(color: AppColors.strongBorder),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -384,7 +389,7 @@ class _ProjectCardTile extends StatelessWidget {
                 child: LinearProgressIndicator(
                   minHeight: 8,
                   value: card.progressPercent / 100,
-                  backgroundColor: AppColors.surfaceContainerHigh,
+                  backgroundColor: AppColors.progressTrack,
                   color: AppColors.primary,
                 ),
               ),
@@ -419,7 +424,7 @@ class _WorkspaceAvatar extends StatelessWidget {
       return MemberAvatar(name: name, size: 52);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       child: CachedNetworkImage(
         imageUrl: imageUrl,
         width: 52,
@@ -453,7 +458,7 @@ class _ProjectGridSkeleton extends StatelessWidget {
               child: const SkeletonBox(
                 height: 188,
                 width: double.infinity,
-                radius: 12,
+                radius: AppRadii.md,
               ),
             ),
           ),
@@ -473,12 +478,29 @@ class _EmptyProjects extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.strongBorder),
       ),
-      child: const Text(
-        'No accepted projects yet. Accept an invitation to see it here.',
-        style: AppTextStyles.body,
+      child: Column(
+        children: [
+          const Icon(
+            Icons.folder_open_outlined,
+            size: 40,
+            color: AppColors.captionText,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No projects yet',
+            style: AppTextStyles.title,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'No accepted projects yet. Accept an invitation to see it here.',
+            style: AppTextStyles.body,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }
@@ -504,8 +526,8 @@ class _PendingInvite extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.strongBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,4 +560,11 @@ class _PendingInvite extends StatelessWidget {
       ),
     );
   }
+}
+
+String _safeErrorMessage(String raw) {
+  if (raw.contains('Exception:') || raw.contains('Instance of')) {
+    return 'Please try again.';
+  }
+  return raw;
 }

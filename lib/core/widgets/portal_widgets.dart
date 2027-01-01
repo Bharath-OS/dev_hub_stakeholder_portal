@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_copy.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_layout.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_radii.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_spacing.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/feature_task.dart';
 import 'package:dev_hub_stakeholder_portal/features/portal/domain/entities/task_status.dart';
@@ -36,7 +38,10 @@ class PrimaryButton extends StatelessWidget {
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.onPrimary,
+                ),
               )
             : Text(label),
       ),
@@ -62,7 +67,7 @@ class SecondaryButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.outlineVariant),
+          side: const BorderSide(color: AppColors.strongBorder),
           backgroundColor: AppColors.surfaceContainerLowest,
           foregroundColor: AppColors.onSurface,
           textStyle: AppTextStyles.button.copyWith(color: AppColors.onSurface),
@@ -125,7 +130,8 @@ class StateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return Align(
+      alignment: Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: AppLayout.inviteCardMaxWidth,
@@ -169,7 +175,12 @@ class StateView extends StatelessWidget {
 }
 
 class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({super.key, this.height = 16, this.width, this.radius = 8});
+  const SkeletonBox({
+    super.key,
+    this.height = 16,
+    this.width,
+    this.radius = AppRadii.sm,
+  });
 
   final double height;
   final double? width;
@@ -181,7 +192,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: AppColors.skeletonBase,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -207,25 +218,17 @@ class SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.strongBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTextStyles.title.copyWith(
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
+          Text(
+            title,
+            style: AppTextStyles.title.copyWith(color: AppColors.onSurface),
           ),
+          if (trailing != null) ...[const SizedBox(height: 12), trailing!],
           const SizedBox(height: 12),
           child,
         ],
@@ -242,16 +245,12 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = _colors(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.$1,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        taskWorkflowStatusLabel(status),
-        style: AppTextStyles.caption.copyWith(color: colors.$2),
-      ),
+    return _ShrinkableChip(
+      background: colors.$1,
+      foreground: colors.$2,
+      label: taskWorkflowStatusLabel(status),
+      radius: AppRadii.pill,
+      horizontalPadding: 10,
     );
   }
 
@@ -284,16 +283,12 @@ class PriorityChip extends StatelessWidget {
       'low' => (AppColors.secondaryContainer, AppColors.onSecondaryContainer),
       _ => (AppColors.primaryFixed, AppColors.onPrimaryFixed),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.$1,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        value[0].toUpperCase() + value.substring(1),
-        style: AppTextStyles.caption.copyWith(color: colors.$2),
-      ),
+    return _ShrinkableChip(
+      background: colors.$1,
+      foreground: colors.$2,
+      label: value[0].toUpperCase() + value.substring(1),
+      radius: AppRadii.pill,
+      horizontalPadding: 10,
     );
   }
 }
@@ -323,17 +318,58 @@ class PrBadge extends StatelessWidget {
               Uri.parse(linkedPr.htmlUrl),
               mode: LaunchMode.externalApplication,
             ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: colors.$1,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          'PR #${linkedPr.number} · $label',
-          style: AppTextStyles.caption.copyWith(color: colors.$2),
-        ),
+      child: _ShrinkableChip(
+        background: colors.$1,
+        foreground: colors.$2,
+        label: 'PR #${linkedPr.number} · $label',
+        radius: AppRadii.sm,
+        horizontalPadding: 8,
       ),
+    );
+  }
+}
+
+class _ShrinkableChip extends StatelessWidget {
+  const _ShrinkableChip({
+    required this.background,
+    required this.foreground,
+    required this.label,
+    required this.radius,
+    required this.horizontalPadding,
+  });
+
+  final Color background;
+  final Color foreground;
+  final String label;
+  final double radius;
+  final double horizontalPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final chip = Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 4,
+          ),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.caption.copyWith(color: foreground),
+          ),
+        );
+        if (!constraints.maxWidth.isFinite) return chip;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+          child: chip,
+        );
+      },
     );
   }
 }
@@ -413,9 +449,9 @@ class ResponsiveLayout extends StatelessWidget {
       MediaQuery.sizeOf(context).width >= AppLayout.desktopBreakpoint;
 
   static double pagePadding(BuildContext context) {
-    if (isDesktop(context)) return 32;
-    if (isTablet(context)) return 24;
-    return 16;
+    if (isDesktop(context)) return AppSpacing.desktopPagePadding;
+    if (isTablet(context)) return AppSpacing.tabletPagePadding;
+    return AppSpacing.mobilePagePadding;
   }
 
   @override

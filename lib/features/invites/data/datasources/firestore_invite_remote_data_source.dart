@@ -52,11 +52,7 @@ class FirestoreInviteRemoteDataSource implements InviteRemoteDataSource {
         docId: doc.id,
         data: doc.data(),
       );
-      try {
-        await ensureReportAccess(invite);
-      } catch (_) {
-        // One access write must not hide the rest of the invitation list.
-      }
+      await ensureReportAccess(invite);
       invites.add(invite);
     }
     return invites;

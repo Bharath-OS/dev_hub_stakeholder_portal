@@ -18,6 +18,14 @@ class AcceptInvite {
     required String inviteId,
     String? inviteToken,
   }) async {
+    if (!user.emailVerified) {
+      return left(
+        const UnauthorizedFailure(
+          'Please verify your Google email before continuing.',
+        ),
+      );
+    }
+
     final resolved = await _load(
       user: user,
       workspaceId: workspaceId,

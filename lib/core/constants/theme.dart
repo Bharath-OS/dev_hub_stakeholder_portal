@@ -1,9 +1,16 @@
 import 'package:dev_hub_stakeholder_portal/core/constants/app_colors.dart';
+import 'package:dev_hub_stakeholder_portal/core/constants/app_radii.dart';
 import 'package:dev_hub_stakeholder_portal/core/constants/app_text_styles.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
-  static final appTheme = ThemeData.light(useMaterial3: true).copyWith(
+  static final appTheme = () {
+    final base = ThemeData.light(useMaterial3: true);
+    return base.copyWith(
+      textTheme: base.textTheme.apply(fontFamily: AppTextStyles.fontFamily),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamily: AppTextStyles.fontFamily,
+      ),
       scaffoldBackgroundColor: AppColors.surfaceContainerLow,
       colorScheme: ColorScheme.light(
         primary: AppColors.primaryContainer,
@@ -34,7 +41,7 @@ class AppTheme {
         highlightElevation: 4,
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.border,
+        color: AppColors.strongBorder,
         thickness: 1,
         space: 1,
       ),
@@ -45,8 +52,8 @@ class AppTheme {
         shadowColor: AppColors.black.withValues(alpha: 0.14),
         position: PopupMenuPosition.under,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          side: const BorderSide(color: AppColors.strongBorder),
         ),
         textStyle: AppTextStyles.body.copyWith(
           fontSize: 15,
@@ -78,4 +85,5 @@ class AppTheme {
         ),
       ),
     );
+  }();
 }
