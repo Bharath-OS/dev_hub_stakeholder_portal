@@ -1,0 +1,382 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Workspaces store GitHub IDs (as strings) in adminUids / memberUids /
+    // "Admin Id" — not Firebase Auth UIDs. Resolve the caller's githubId
+    // from their Users/{auth.uid} profile document.
+    function userDocPath() {
+      return /databases/$(database)/documents/Users/$(request.auth.uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function callerGithubId() {
+      return string(get(userDocPath()).data.githubId);
+    }
+
+    function callerGithubUsername() {
+      return string(get(userDocPath()).data.get('githubUsername', ''));
+    }
+
+    function workspaceData(workspaceId) {
+      return get(/databases/$(database)/documents/Workspaces/$(workspaceId)).data;
+    }
+
+    function taskWorkspaceId() {
+      return string(resource.data.get('workspace_id',
+          resource.data.get('workspaceId', '')));
+    }
+
+    // Admin: githubId is in adminUids (or legacy "Admin Id").
+    function isWorkspaceAdmin(workspaceId) {
+      let data = workspaceData(workspaceId);
+      return hasUserProfile()
+          && (
+            callerGithubId() in data.get('adminUids', [])
+            || data.get('Admin Id', '') == callerGithubId()
+          );
+    }
+
+    // Member (includes admins): githubId is in memberUids and/or adminUids.
+    function isWorkspaceMember(workspaceId) {
+      let data = workspaceData(workspaceId);
+      return hasUserProfile()
+          && (
+            callerGithubId() in data.get('memberUids', [])
+            || callerGithubId() in data.get('adminUids', [])
+            || data.get('Admin Id', '') == callerGithubId()
+          );
+    }
+
+    // Stakeholders sign in with Google and have no Users profile.
+    // Invite docs use auto ids, so access is matched on the stored email.
+    function isVerifiedEmailUser() {
+      return isSignedIn()
+          && request.auth.token.email_verified == true
+          && request.auth.token.email != null;
+    }
+
+    function stakeholderEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isInviteeDoc() {
+      return isVerifiedEmailUser()
+          && resource.data.email == stakeholderEmail();
+    }
+
+    function stakeholderAccessPath(workspaceId) {
+      return /databases/$(database)/documents/Workspaces/$(workspaceId)/StakeholderAccess/$(request.auth.uid);
+    }
+
+    function stakeholderInvitePath(workspaceId, stakeholderId) {
+      return /databases/$(database)/documents/Workspaces/$(workspaceId)/Stakeholders/$(stakeholderId);
+    }
+
+    // Report reads require an access doc written after accept, and the invite
+    // must still be accepted for this Google account and Auth uid.
+    function isAcceptedStakeholder(workspaceId) {
+      return isVerifiedEmailUser()
+          && exists(stakeholderAccessPath(workspaceId))
+          && get(stakeholderAccessPath(workspaceId)).data.linkedAuthUid == request.auth.uid
+          && get(stakeholderAccessPath(workspaceId)).data.email == stakeholderEmail()
+          && get(stakeholderAccessPath(workspaceId)).data.stakeholderId is string
+          && exists(stakeholderInvitePath(
+            workspaceId,
+            get(stakeholderAccessPath(workspaceId)).data.stakeholderId
+          ))
+          && get(stakeholderInvitePath(
+            workspaceId,
+            get(stakeholderAccessPath(workspaceId)).data.stakeholderId
+          )).data.status == 'accepted'
+          && get(stakeholderInvitePath(
+            workspaceId,
+            get(stakeholderAccessPath(workspaceId)).data.stakeholderId
+          )).data.linkedAuthUid == request.auth.uid
+          && get(stakeholderInvitePath(
+            workspaceId,
+            get(stakeholderAccessPath(workspaceId)).data.stakeholderId
+          )).data.email == stakeholderEmail();
+    }
+
+    // ----- Users -----
+    // Each user may only read/write their own doc.
+    match /Users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Collection-group reads for My Tasks.
+    // LIST must align with the client query:
+    //   collectionGroup('Tasks').where('assignees', arrayContains: <githubUsername>)
+    // Rules are not filters — requiring workspace membership here caused
+    // PERMISSION_DENIED because that constraint is not part of the query.
+    match /{path=**}/Tasks/{taskId} {
+      allow get: if hasUserProfile() && (
+        callerGithubUsername() in resource.data.get('assignees', [])
+        || (taskWorkspaceId() != '' && isWorkspaceMember(taskWorkspaceId()))
+      );
+
+      allow list: if hasUserProfile()
+          && callerGithubUsername() != ''
+          && callerGithubUsername() in resource.data.get('assignees', []);
+    }
+
+    // ----- Workspaces -----
+    // Membership is denormalized onto the workspace doc using GitHub IDs:
+    //   memberUids: every githubId that can read the workspace (admins + members)
+    //   adminUids : githubIds with create / update / delete access
+    // Client list queries must use:
+    //   where('memberUids', array-contains: <caller's githubId as string>)
+    match /Workspaces/{workspaceId} {
+      function canReadWorkspace() {
+        return hasUserProfile()
+            && (
+              callerGithubId() in resource.data.get('memberUids', [])
+              || callerGithubId() in resource.data.get('adminUids', [])
+              || resource.data.get('Admin Id', '') == callerGithubId()
+            );
+      }
+
+      function canWriteWorkspace() {
+        return hasUserProfile()
+            && (
+              callerGithubId() in resource.data.get('adminUids', [])
+              || resource.data.get('Admin Id', '') == callerGithubId()
+            );
+      }
+
+      // Single-document read: any workspace member (or admin).
+      allow get: if canReadWorkspace() || isAcceptedStakeholder(workspaceId);
+
+      // List / query: only docs that include the caller's githubId.
+      // Must be paired with array-contains on memberUids (see datasource).
+      allow list: if hasUserProfile()
+          && resource.data.memberUids.hasAny([callerGithubId()]);
+
+      // Create: creator's githubId must be the sole admin and also a member.
+      allow create: if hasUserProfile()
+          && request.resource.data.adminUids.size() == 1
+          && request.resource.data.adminUids[0] == callerGithubId()
+          && callerGithubId() in request.resource.data.memberUids
+          && request.resource.data.get('Admin Id', '') == callerGithubId();
+
+      // Update / delete: workspace admins only (not plain members).
+      allow update, delete: if canWriteWorkspace();
+
+      // ----- Members (nested) -----
+      // Doc ids are GitHub IDs (string).
+      match /Members/{memberId} {
+        allow read: if isWorkspaceAdmin(workspaceId)
+            || isWorkspaceMember(workspaceId)
+            || (hasUserProfile() && callerGithubId() == memberId)
+            || isAcceptedStakeholder(workspaceId);
+
+        allow create: if isWorkspaceAdmin(workspaceId)
+            || (hasUserProfile() && callerGithubId() == memberId);
+
+        allow update, delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // ----- Stakeholders (nested) -----
+      // Doc id is the auto-generated stakeholder id, not the email.
+      match /Stakeholders/{stakeholderId} {
+        allow get, list: if isWorkspaceAdmin(workspaceId) || isInviteeDoc();
+
+        function stakeholderImmutableUnchanged() {
+          return request.resource.data.email == resource.data.email
+              && request.resource.data.inviteToken == resource.data.inviteToken
+              && request.resource.data.workspaceName == resource.data.workspaceName
+              && request.resource.data.invitedBy == resource.data.invitedBy
+              && request.resource.data.invitedAt == resource.data.invitedAt;
+        }
+
+        function stakeholderSelfRespondValid() {
+          return isInviteeDoc()
+              && resource.data.status == 'pending'
+              && request.resource.data.status in ['accepted', 'rejected']
+              && stakeholderImmutableUnchanged()
+              && request.resource.data.respondedAt is timestamp
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['status', 'linkedAuthUid', 'respondedAt'])
+              && (
+                (
+                  request.resource.data.status == 'accepted'
+                  && request.resource.data.linkedAuthUid == request.auth.uid
+                )
+                || (
+                  request.resource.data.status == 'rejected'
+                  && request.resource.data.get('linkedAuthUid', '')
+                      == resource.data.get('linkedAuthUid', '')
+                )
+              );
+        }
+
+        function stakeholderFcmUpdateValid() {
+          return isInviteeDoc()
+              && resource.data.status == 'accepted'
+              && resource.data.linkedAuthUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['fcmTokens', 'notificationsEnabled', 'updatedAt']);
+        }
+
+        // Admin create stays open to the fields the mobile app writes today,
+        // including invitedBy as either a uid string or a map.
+        allow create: if isWorkspaceAdmin(workspaceId)
+            && request.resource.data.status == 'pending'
+            && request.resource.data.email is string
+            && request.resource.data.inviteToken is string;
+
+        allow update: if isWorkspaceAdmin(workspaceId)
+            || stakeholderSelfRespondValid()
+            || stakeholderFcmUpdateValid();
+
+        allow delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // Written by the portal after accept. Rules re-check the invite on every
+      // report read, so a later decline or revoke stops access.
+      match /StakeholderAccess/{uid} {
+        allow get: if isWorkspaceAdmin(workspaceId)
+            || (isVerifiedEmailUser() && request.auth.uid == uid);
+
+        allow create, update: if isVerifiedEmailUser()
+            && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['stakeholderId', 'email', 'linkedAuthUid'])
+            && request.resource.data.stakeholderId is string
+            && request.resource.data.email == stakeholderEmail()
+            && request.resource.data.linkedAuthUid == request.auth.uid
+            && exists(stakeholderInvitePath(workspaceId, request.resource.data.stakeholderId))
+            && get(stakeholderInvitePath(workspaceId, request.resource.data.stakeholderId)).data.status == 'accepted'
+            && get(stakeholderInvitePath(workspaceId, request.resource.data.stakeholderId)).data.email == stakeholderEmail()
+            && get(stakeholderInvitePath(workspaceId, request.resource.data.stakeholderId)).data.linkedAuthUid == request.auth.uid;
+
+        allow delete: if isWorkspaceAdmin(workspaceId)
+            || (isVerifiedEmailUser() && request.auth.uid == uid);
+      }
+
+      // ----- Invitations (nested) -----
+      // invitation.uid is the invitee's GitHub ID.
+      match /Invitations/{invitationId} {
+        allow read: if isWorkspaceAdmin(workspaceId)
+            || (hasUserProfile()
+                && resource.data.uid == callerGithubId());
+
+        allow create: if isWorkspaceAdmin(workspaceId);
+
+        // Admin manages invites; invitee may update their own (accept/reject).
+        allow update: if isWorkspaceAdmin(workspaceId)
+            || (hasUserProfile()
+                && resource.data.uid == callerGithubId());
+
+        allow delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // ----- Milestones (nested) -----
+      // Members can view; only workspace admins can mutate.
+      match /Milestones/{milestoneId} {
+        allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+        allow create, update, delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // ----- Announcements (nested) -----
+      // Workspace-wide posts: members read; admins write.
+      match /Announcements/{announcementId} {
+        allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+        allow create, update, delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // ----- Teams (nested) -----
+      // Members can collaborate inside teams; workspace admins retain full control.
+      match /Teams/{teamId} {
+        allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+        allow create, update, delete: if isWorkspaceAdmin(workspaceId);
+
+        match /Members/{memberId} {
+          allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+          allow create, update, delete: if isWorkspaceAdmin(workspaceId)
+              || isWorkspaceMember(workspaceId);
+        }
+
+        // Team lead ids live on the team doc as strings (GitHub ids).
+        function isTeamLead() {
+          let team = get(/databases/$(database)/documents/Workspaces/$(workspaceId)/Teams/$(teamId)).data;
+          return hasUserProfile()
+              && callerGithubId() in team.get('team lead ids', []);
+        }
+
+        match /Tasks/{taskId} {
+          allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+          allow create, update: if isWorkspaceMember(workspaceId);
+          allow delete: if isWorkspaceAdmin(workspaceId) || isTeamLead();
+
+          match /Activities/{activityId} {
+            allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+            allow create: if isWorkspaceMember(workspaceId);
+            allow update, delete: if isWorkspaceAdmin(workspaceId);
+          }
+        }
+
+        // Legacy path while collections are renamed Issues → Tasks.
+        match /Issues/{issueId} {
+          allow read: if isWorkspaceMember(workspaceId) || isAcceptedStakeholder(workspaceId);
+          allow create, update: if isWorkspaceMember(workspaceId);
+          allow delete: if isWorkspaceAdmin(workspaceId) || isTeamLead();
+        }
+
+        // senderId is the Firebase Auth UID (see team_chat_screen).
+        match /Messages/{messageId} {
+          allow read: if isWorkspaceMember(workspaceId);
+          allow create: if isWorkspaceMember(workspaceId)
+              && request.resource.data.senderId == request.auth.uid
+              && request.resource.data.workspaceId == workspaceId
+              && request.resource.data.teamId == teamId;
+          allow update, delete: if isWorkspaceAdmin(workspaceId);
+        }
+
+        // 1:1 team voice/video calls (ringing → accepted / declined / missed / ended).
+        match /Calls/{callId} {
+          function isCallParticipant() {
+            return hasUserProfile()
+                && (
+                  request.auth.uid == resource.data.callerUid
+                  || request.auth.uid == resource.data.calleeUid
+                );
+          }
+
+          allow read: if isWorkspaceMember(workspaceId);
+
+          // Created only by the start_team_call Cloud Function (Admin SDK).
+          allow create: if false;
+
+          allow update: if isWorkspaceMember(workspaceId) && (
+            isCallParticipant()
+            || (
+              request.auth.uid == resource.data.calleeUid
+              && request.auth.uid == request.resource.data.calleeUid
+            )
+            || (
+              request.auth.uid == resource.data.callerUid
+              && request.auth.uid == request.resource.data.callerUid
+            )
+          );
+
+          allow delete: if isWorkspaceAdmin(workspaceId);
+        }
+      }
+    }
+
+    // Collection-group list used by the portal home screen:
+    //   collectionGroup('Stakeholders').where('email', isEqualTo: signedInEmail)
+    // The query must constrain email to the signed-in address. Rules are not filters.
+    match /{path=**}/Stakeholders/{stakeholderId} {
+      allow get, list: if isInviteeDoc();
+    }
+  }
+}
